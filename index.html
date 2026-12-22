@@ -122,7 +122,7 @@
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
     <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #1e50ff, #06b6d4); width: 100%;">Pesquisar no DataJud/CNJ</button>
-    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Se o servidor gratuito estava dormindo, pode levar até 40s.</span></div>
+    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando, pode demorar até cerca de 60 segundos — não feche esta tela.</span></div>
 
     <div id="areaResultadosBusca" style="margin-top: 16px;"></div>
   </div>
@@ -533,7 +533,7 @@
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 45000);
+      const timeoutId = setTimeout(() => controller.abort(), 75000);
 
       const resp = await fetch(URL_BACKEND, {
         method: 'POST',
