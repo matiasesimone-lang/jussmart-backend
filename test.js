@@ -46,9 +46,9 @@ async function run() {
   }
 
   // 2. Roteamento CNJ
-  assert.strictEqual(extrairApenasDigitos('8004080-34.2022.8.05.0146'), '80040803420228050146');
-  assert.strictEqual(formatarNumeroCNJ('80040803420228050146'), '8004080-34.2022.8.05.0146');
-  assert.strictEqual(identificarTribunalPorCNJ('8004080-34.2022.8.05.0146'), 'tjba');
+  assert.strictEqual(extrairApenasDigitos('0000001-11.2099.8.05.0001'), '00000011120998050001');
+  assert.strictEqual(formatarNumeroCNJ('00000011120998050001'), '0000001-11.2099.8.05.0001');
+  assert.strictEqual(identificarTribunalPorCNJ('0000001-11.2099.8.05.0001'), 'tjba');
   assert.strictEqual(identificarTribunalPorCNJ('00000000020268170001'), 'tjpe');
   assert.strictEqual(identificarTribunalPorCNJ('0000000-00.2024.8.12.0001'), 'tjms');
   assert.strictEqual(identificarTribunalPorCNJ('0000000-00.2024.8.27.0001'), 'tjto');
@@ -64,7 +64,7 @@ async function run() {
   // 3. Normalização + baixa
   const fakeHit = {
     _source: {
-      numeroProcesso: '80040803420228050146',
+      numeroProcesso: '00000011120998050001',
       tribunal: 'TJBA',
       grau: 'G1',
       classe: { nome: 'Procedimento Comum' },
@@ -78,7 +78,7 @@ async function run() {
   };
   assert.strictEqual(detectarBaixa(fakeHit._source, [fakeHit._source.movimentos[1]]), true);
   const norm = normalizarProcesso(fakeHit, 'tjba');
-  assert.strictEqual(norm.numero, '8004080-34.2022.8.05.0146');
+  assert.strictEqual(norm.numero, '0000001-11.2099.8.05.0001');
   assert.strictEqual(norm.situacao, 'INATIVO');
   assert.strictEqual(norm.dataAjuizamento, '15/01/2022');
   assert.strictEqual(norm.ultimaMovimentacao.nome, 'Baixa Definitiva');

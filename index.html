@@ -117,7 +117,7 @@
 
     <div class="form-group">
       <label id="labelTipoBusca" for="inputBuscaExterna">Digite o Número Unificado do Processo (20 dígitos)</label>
-      <input type="text" id="inputBuscaExterna" inputmode="numeric" placeholder="Ex: 8004080-34.2022.8.05.0146">
+      <input type="text" id="inputBuscaExterna" inputmode="numeric" placeholder="Ex: 0000001-11.2099.8.05.0001">
     </div>
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
@@ -135,7 +135,7 @@
 
     <div class="form-group">
       <label for="formNum">Número do Processo (20 dígitos CNJ)</label>
-      <input type="text" id="formNum" inputmode="numeric" placeholder="Ex: 8004080-34.2022.8.05.0146">
+      <input type="text" id="formNum" inputmode="numeric" placeholder="Ex: 0000001-11.2099.8.05.0001">
     </div>
 
     <div class="form-group">
@@ -188,42 +188,42 @@
   const baseInicial = [
     {
       id: 1,
-      numero: '8004080-34.2022.8.05.0146',
+      numero: '0000001-11.2099.8.05.0001',
       tribunal: 'TJBA',
       situacao: 'ATIVO',
-      assunto: 'Exoneração de Alimentos',
-      orgaoJulgador: 'Vara de Família - Comarca de Juazeiro',
-      ultimaMovimentacao: 'Concluso para despacho/decisão do Juiz.',
+      assunto: 'Processo de exemplo 1 (fictício)',
+      orgaoJulgador: 'Órgão de exemplo (fictício)',
+      ultimaMovimentacao: 'Movimentação de exemplo (fictícia).',
       link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 2,
-      numero: '8003476-44.2020.8.05.0146',
+      numero: '0000002-22.2099.8.05.0002',
       tribunal: 'TJBA',
       situacao: 'ATIVO',
-      assunto: 'Procedimento Comum / FUNPREV',
-      orgaoJulgador: '1ª Vara Fazenda Pública - Juazeiro',
-      ultimaMovimentacao: 'Juntada de petição de manifestação da parte autora.',
+      assunto: 'Processo de exemplo 2 (fictício)',
+      orgaoJulgador: 'Órgão de exemplo (fictício)',
+      ultimaMovimentacao: 'Movimentação de exemplo (fictícia).',
       link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 3,
-      numero: '0003373-96.2008.8.05.0146',
+      numero: '0000003-33.2099.8.05.0003',
       tribunal: 'TJBA',
       situacao: 'INATIVO',
-      assunto: 'Execução Contra a Fazenda Pública',
-      orgaoJulgador: 'Vara da Fazenda Pública - Juazeiro',
-      ultimaMovimentacao: 'Processo arquivado/finalizado - Precatório expedido.',
+      assunto: 'Processo de exemplo 3 (fictício)',
+      orgaoJulgador: 'Órgão de exemplo (fictício)',
+      ultimaMovimentacao: 'Movimentação de exemplo (fictícia).',
       link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 4,
-      numero: '0063666-74.2011.8.05.0001',
+      numero: '0000004-44.2099.8.05.0004',
       tribunal: 'TJBA',
       situacao: 'INATIVO',
-      assunto: 'Ordinária / Gratificações PM',
-      orgaoJulgador: '6ª Vara da Fazenda Pública - Salvador',
-      ultimaMovimentacao: 'Processo findo - Aguardando ordem de pagamento.',
+      assunto: 'Processo de exemplo 4 (fictício)',
+      orgaoJulgador: 'Órgão de exemplo (fictício)',
+      ultimaMovimentacao: 'Movimentação de exemplo (fictícia).',
       link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
   ];
@@ -463,7 +463,7 @@
       label.textContent = 'Digite o Número Unificado do Processo (20 dígitos)';
       hint.textContent = 'O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).';
       input.inputMode = 'numeric';
-      input.placeholder = 'Ex: 8004080-34.2022.8.05.0146';
+      input.placeholder = 'Ex: 0000001-11.2099.8.05.0001';
     } else if (tipo === 'cpf') {
       label.textContent = 'Digite o CPF ou CNPJ para atalho direto';
       hint.textContent = 'Por causa da LGPD, a API pública do DataJud não pesquisa por CPF/CNPJ — abriremos atalhos diretos.';

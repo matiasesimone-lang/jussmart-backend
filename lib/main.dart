@@ -558,7 +558,7 @@ class _TelaPrincipalJusSmartState extends State<TelaPrincipalJusSmart> {
                     : 'Nome Completo da Parte',
             labelStyle: const TextStyle(color: Colors.white60, fontSize: 13),
             hintText: _tipoConsulta == 'numero'
-                ? 'Ex: 8004080-34.2022.8.05.0146'
+                ? 'Ex: 0000001-11.2099.8.05.0001'
                 : _tipoConsulta == 'cpf'
                     ? 'Digite apenas números'
                     : 'Ex: Maria das Dores Silva',

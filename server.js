@@ -317,7 +317,7 @@ async function processarConsulta(reqBody) {
     return {
       httpCode: 400,
       body: {
-        erro: 'Número de processo inválido. Informe os 20 dígitos do padrão CNJ (ex.: 8004080-34.2022.8.05.0146).',
+        erro: 'Número de processo inválido. Informe os 20 dígitos do padrão CNJ (ex.: 0000001-11.2099.8.05.0001).',
       },
     };
   }
