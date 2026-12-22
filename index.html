@@ -2,68 +2,75 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>JusSmart - Central e Buscador</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e50ff">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background: #0f172a; color: #f8fafc; padding: 16px; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; }
-    .app-card { width: 100%; max-width: 450px; background: #1e293b; border-radius: 24px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #334155; margin-top: 10px; }
-    
+    body { background: #0f172a; color: #f8fafc; padding: 14px; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; }
+    .app-card { width: 100%; max-width: 460px; background: #1e293b; border-radius: 24px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #334155; margin-top: 6px; }
+
     .header { text-align: center; margin-bottom: 16px; }
-    .logo-badge { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #1e50ff, #00f0ff); padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 0.95rem; color: #fff; margin-bottom: 6px; }
-    .header h1 { font-size: 1.4rem; color: #fff; }
+    .logo-badge { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #1e50ff, #06b6d4); padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 0.95rem; color: #fff; margin-bottom: 6px; }
+    .header h1 { font-size: 1.35rem; color: #fff; }
     .header p { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
 
-    /* Modos Principais */
-    .mode-switcher { display: flex; gap: 6px; background: #0f172a; padding: 4px; border-radius: 14px; margin-bottom: 18px; border: 1px solid #334155; }
-    .mode-btn { flex: 1; padding: 10px; border: none; background: transparent; color: #94a3b8; font-size: 0.82rem; font-weight: bold; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
-    .mode-btn.active { background: linear-gradient(135deg, #1e50ff, #00f0ff); color: #fff; }
+    .mode-switcher { display: flex; gap: 6px; background: #0f172a; padding: 4px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
+    .mode-btn { flex: 1; padding: 11px 8px; border: none; background: transparent; color: #94a3b8; font-size: 0.82rem; font-weight: bold; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
+    .mode-btn.active { background: linear-gradient(135deg, #1e50ff, #06b6d4); color: #fff; }
 
-    /* Elementos da Minha Central */
     .search-box { margin-bottom: 12px; }
-    .search-box input { width: 100%; padding: 11px; background: #0f172a; border: 1px solid #334155; border-radius: 12px; color: #fff; font-size: 0.88rem; outline: none; }
+    .search-box input { width: 100%; padding: 12px; background: #0f172a; border: 1px solid #334155; border-radius: 12px; color: #fff; font-size: 0.9rem; outline: none; }
+    .search-box input:focus, .form-group input:focus, .form-group select:focus { border-color: #06b6d4; }
 
     .tabs { display: flex; gap: 4px; background: #0f172a; padding: 4px; border-radius: 12px; margin-bottom: 14px; }
-    .tab-btn { flex: 1; padding: 8px 4px; border: none; background: transparent; color: #94a3b8; font-size: 0.75rem; font-weight: 600; border-radius: 8px; cursor: pointer; }
+    .tab-btn { flex: 1; padding: 9px 4px; border: none; background: transparent; color: #94a3b8; font-size: 0.76rem; font-weight: 600; border-radius: 8px; cursor: pointer; }
     .tab-btn.active { background: #334155; color: #fff; }
 
-    .actions-bar { display: flex; gap: 8px; margin-bottom: 14px; }
-    .btn-add-main { flex: 2; padding: 12px; background: #10b981; border: none; border-radius: 12px; color: #fff; font-weight: bold; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
-    .btn-reset-main { flex: 1; padding: 12px; background: #334155; border: 1px solid #475569; border-radius: 12px; color: #cbd5e1; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+    .actions-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .btn-add-main { flex: 2; padding: 12px; background: #10b981; border: none; border-radius: 12px; color: #fff; font-weight: bold; font-size: 0.86rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+    .btn-add-main:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-reset-main { flex: 1; padding: 12px; background: #334155; border: 1px solid #475569; border-radius: 12px; color: #cbd5e1; font-size: 0.76rem; font-weight: bold; cursor: pointer; min-height: 44px; }
 
-    /* Cartões */
-    .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 16px; margin-bottom: 12px; }
-    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 15px; margin-bottom: 12px; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .badge-tj { background: #1e50ff; color: #fff; padding: 3px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: bold; }
-    .badge-ativo { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid #10b981; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: bold; }
-    .badge-inativo { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid #ef4444; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: bold; }
-    
-    .card-title { font-size: 0.92rem; font-weight: bold; color: #f8fafc; margin-bottom: 4px; }
-    .card-num { font-size: 0.85rem; font-weight: 600; color: #00f0ff; margin-bottom: 6px; word-break: break-all; }
+    .badge-ativo { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid #10b981; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: bold; }
+    .badge-inativo { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: bold; }
+    .badge-aviso { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: bold; }
+
+    .card-title { font-size: 0.94rem; font-weight: bold; color: #f8fafc; margin-bottom: 4px; }
+    .card-num { font-size: 0.85rem; font-weight: 600; color: #22d3ee; margin-bottom: 6px; word-break: break-all; }
     .card-detail { font-size: 0.78rem; color: #94a3b8; margin-bottom: 8px; }
-    .card-mov { background: #1e293b; border-left: 3px solid #00f0ff; padding: 8px 10px; border-radius: 8px; font-size: 0.75rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.4; }
+    .card-mov { background: #1e293b; border-left: 3px solid #06b6d4; padding: 9px 10px; border-radius: 8px; font-size: 0.76rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.45; }
+    .mov-list { list-style: none; margin-top: 6px; padding-left: 0; font-size: 0.73rem; color: #94a3b8; }
+    .mov-list li { padding: 3px 0; border-top: 1px solid #334155; }
 
     .card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-action { flex: 1; min-width: 95px; text-align: center; padding: 9px; font-size: 0.72rem; font-weight: bold; border-radius: 8px; text-decoration: none; cursor: pointer; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .btn-action { flex: 1; min-width: 90px; min-height: 40px; text-align: center; padding: 9px 8px; font-size: 0.74rem; font-weight: bold; border-radius: 8px; text-decoration: none; cursor: pointer; border: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
     .btn-copy { background: #334155; color: #f8fafc; }
-    .btn-access { background: rgba(30, 80, 255, 0.3); border: 1px solid #1e50ff; color: #00f0ff; }
-    .btn-delete { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; width: 36px; flex: none; }
+    .btn-status { background: rgba(245, 158, 11, 0.16); border: 1px solid #f59e0b; color: #fbbf24; }
+    .btn-save-central { background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #34d399; }
+    .btn-access { background: rgba(30, 80, 255, 0.25); border: 1px solid #3b82f6; color: #67e8f9; }
+    .btn-delete { background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #f87171; min-width: 42px; width: 42px; flex: none; }
 
-    /* Modal Form */
-    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(4px); justify-content: center; align-items: center; padding: 16px; z-index: 999; }
-    .modal-content { background: #1e293b; width: 100%; max-width: 400px; border-radius: 20px; padding: 20px; border: 1px solid #334155; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(4px); justify-content: center; align-items: center; padding: 16px; z-index: 999; }
+    .modal.open { display: flex; }
+    .modal-content { background: #1e293b; width: 100%; max-width: 410px; border-radius: 20px; padding: 20px; border: 1px solid #334155; max-height: 92vh; overflow-y: auto; }
     .modal-title { font-size: 1.05rem; font-weight: bold; color: #fff; margin-bottom: 14px; text-align: center; }
     .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; }
-    .form-group input, .form-group select { width: 100%; padding: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #fff; font-size: 0.85rem; outline: none; }
+    .form-group label { display: block; font-size: 0.78rem; color: #cbd5e1; margin-bottom: 5px; }
+    .form-group input, .form-group select { width: 100%; padding: 11px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 10px; color: #fff; font-size: 0.9rem; outline: none; }
     .modal-btns { display: flex; gap: 8px; margin-top: 16px; }
-    .btn-modal { flex: 1; padding: 10px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; font-size: 0.85rem; }
+    .btn-modal { flex: 1; padding: 12px; border-radius: 10px; font-weight: bold; border: none; cursor: pointer; font-size: 0.88rem; }
     .btn-save { background: #10b981; color: #fff; }
-    .btn-cancel { background: #334155; color: #94a3b8; }
+    .btn-cancel { background: #334155; color: #cbd5e1; }
 
-    .loading { text-align: center; color: #00f0ff; font-size: 0.85rem; margin-top: 12px; display: none; }
+    .helper-hint { font-size: 0.74rem; color: #94a3b8; margin: -4px 0 12px; line-height: 1.35; }
+    .loading { text-align: center; color: #22d3ee; font-size: 0.84rem; margin-top: 14px; display: none; line-height: 1.4; }
+    .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #0f172a; color: #f8fafc; border: 1px solid #06b6d4; padding: 10px 16px; border-radius: 999px; font-size: 0.8rem; z-index: 1000; display: none; max-width: 90vw; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+    .empty-msg { text-align: center; color: #64748b; font-size: 0.85rem; padding: 20px; }
   </style>
 </head>
 <body>
@@ -72,30 +79,29 @@
   <div class="header">
     <div class="logo-badge">⚖️ JusSmart</div>
     <h1>Plataforma Processual</h1>
-    <p>Gestão de Processos e Consulta Externa</p>
+    <p>Gestão de Processos e Consulta DataJud/CNJ</p>
   </div>
 
-  <!-- Alternador do Modo Principal -->
   <div class="mode-switcher">
-    <button class="mode-btn active" id="btnModoCentral" onclick="trocarModoPrincipal('central')">📋 Minha Central</button>
-    <button class="mode-btn" id="btnModoBusca" onclick="trocarModoPrincipal('busca')">🔍 Busca Externa</button>
+    <button class="mode-btn active" id="btnModoCentral" type="button">📋 Minha Central</button>
+    <button class="mode-btn" id="btnModoBusca" type="button">🔍 Busca Externa</button>
   </div>
 
   <!-- SECÇÃO 1: MINHA CENTRAL -->
   <div id="secCentral">
     <div class="actions-bar">
-      <button class="btn-add-main" onclick="abrirModal()">➕ Cadastrar Processo</button>
-      <button class="btn-reset-main" onclick="reporProcessosPadrao()">↺ Repor Dados</button>
+      <button class="btn-add-main" id="btnAbrirModal" type="button">➕ Cadastrar Processo</button>
+      <button class="btn-reset-main" id="btnReporPadrao" type="button">↺ Repor Dados</button>
     </div>
 
     <div class="search-box">
-      <input type="text" id="filterInput" onkeyup="filtrarListaLocal()" placeholder="🔍 Filtrar lista por nº, assunto ou vara...">
+      <input type="search" id="filterInput" placeholder="🔍 Filtrar lista por nº, assunto ou vara...">
     </div>
 
-    <div class="tabs">
-      <button class="tab-btn active" id="tabTodos" onclick="filtrarAbaLocal('TODOS')">Todos (<span id="cntTodos">0</span>)</button>
-      <button class="tab-btn" id="tabAtivos" onclick="filtrarAbaLocal('ATIVO')">🟢 Ativos (<span id="cntAtivos">0</span>)</button>
-      <button class="tab-btn" id="tabInativos" onclick="filtrarAbaLocal('INATIVO')">🔴 Inativos (<span id="cntInativos">0</span>)</button>
+    <div class="tabs" id="tabsCentral">
+      <button class="tab-btn active" data-aba="TODOS" id="tabTodos" type="button">Todos (<span id="cntTodos">0</span>)</button>
+      <button class="tab-btn" data-aba="ATIVO" id="tabAtivos" type="button">🟢 Ativos (<span id="cntAtivos">0</span>)</button>
+      <button class="tab-btn" data-aba="INATIVO" id="tabInativos" type="button">🔴 Inativos (<span id="cntInativos">0</span>)</button>
     </div>
 
     <div id="listaProcessosLocais"></div>
@@ -103,46 +109,47 @@
 
   <!-- SECÇÃO 2: BUSCA EXTERNA -->
   <div id="secBusca" style="display: none;">
-    <div class="tabs">
-      <button class="tab-btn active" id="btnTipoCpf" onclick="alterarTipoBusca('cpf')">CPF / CNPJ</button>
-      <button class="tab-btn" id="btnTipoNum" onclick="alterarTipoBusca('numero')">Nº Processo</button>
-      <button class="tab-btn" id="btnTipoNome" onclick="alterarTipoBusca('nome')">Nome</button>
+    <div class="tabs" id="tabsTipoBusca">
+      <button class="tab-btn active" data-tipo="numero" id="btnTipoNum" type="button">Nº Processo</button>
+      <button class="tab-btn" data-tipo="cpf" id="btnTipoCpf" type="button">CPF / CNPJ</button>
+      <button class="tab-btn" data-tipo="nome" id="btnTipoNome" type="button">Nome</button>
     </div>
 
     <div class="form-group">
-      <label id="labelTipoBusca">Digite o CPF ou CNPJ para pesquisar</label>
-      <input type="text" id="inputBuscaExterna" placeholder="Ex: 000.000.000-00" style="width:100%; padding:12px; background:#0f172a; border:1px solid #334155; border-radius:10px; color:#fff;">
+      <label id="labelTipoBusca" for="inputBuscaExterna">Digite o Número Unificado do Processo (20 dígitos)</label>
+      <input type="text" id="inputBuscaExterna" inputmode="numeric" placeholder="Ex: 8004080-34.2022.8.05.0146">
     </div>
+    <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
-    <button class="btn-add-main" style="background: linear-gradient(135deg, #1e50ff, #00f0ff); width: 100%;" onclick="executarBuscaExterna()">Pesquisar nos Tribunais</button>
-    <div class="loading" id="loadingMsg">⏳ Consultando a base do DataJud/CNJ...</div>
+    <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #1e50ff, #06b6d4); width: 100%;">Pesquisar no DataJud/CNJ</button>
+    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Se o servidor gratuito estava dormindo, pode levar até 40s.</span></div>
 
     <div id="areaResultadosBusca" style="margin-top: 16px;"></div>
   </div>
 </div>
 
 <!-- Modal para Adicionar Processo -->
-<div class="modal" id="modalForm">
+<div class="modal" id="modalForm" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="modal-content">
-    <div class="modal-title">Novo Processo para Acompanhamento</div>
-    
+    <div class="modal-title" id="modalTitle">Novo Processo para Acompanhamento</div>
+
     <div class="form-group">
-      <label>Número do Processo (20 dígitos)</label>
-      <input type="text" id="formNum" placeholder="Ex: 8004080-34.2022.8.05.0146">
+      <label for="formNum">Número do Processo (20 dígitos CNJ)</label>
+      <input type="text" id="formNum" inputmode="numeric" placeholder="Ex: 8004080-34.2022.8.05.0146">
     </div>
 
     <div class="form-group">
-      <label>Assunto / Título</label>
+      <label for="formAssunto">Assunto / Título</label>
       <input type="text" id="formAssunto" placeholder="Ex: Ação de Cobrança / Alimentos">
     </div>
 
     <div class="form-group">
-      <label>Tribunal / Órgão Julgador</label>
+      <label for="formOrgao">Tribunal / Órgão Julgador</label>
       <input type="text" id="formOrgao" placeholder="Ex: 1ª Vara Cível - Juazeiro (TJBA)">
     </div>
 
     <div class="form-group">
-      <label>Situação do Processo</label>
+      <label for="formSituacao">Situação do Processo</label>
       <select id="formSituacao">
         <option value="ATIVO">🟢 ATIVO (Em andamento)</option>
         <option value="INATIVO">🔴 INATIVO (Arquivado/Finalizado)</option>
@@ -150,265 +157,549 @@
     </div>
 
     <div class="form-group">
-      <label>Última Movimentação / Anotação</label>
+      <label for="formMov">Última Movimentação / Anotação</label>
       <input type="text" id="formMov" placeholder="Ex: Aguardando audiência / Despacho">
     </div>
 
     <div class="modal-btns">
-      <button class="btn-modal btn-cancel" onclick="fecharModal()">Cancelar</button>
-      <button class="btn-modal btn-save" onclick="salvarNovoProcesso()">Guardar</button>
+      <button class="btn-modal btn-cancel" id="btnCancelarModal" type="button">Cancelar</button>
+      <button class="btn-modal btn-save" id="btnSalvarModal" type="button">Guardar</button>
     </div>
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
-  let modoPrincipal = 'central';
-  let tipoBuscaExterna = 'cpf';
+  const STORAGE_KEY = 'jussmart_carteira';
+  const DEFAULT_BACKEND = 'https://jussmart-backend.onrender.com/api/buscar';
+  // Se estiver aberto diretamente em /app no próprio servidor, usa a mesma origem
+  const URL_BACKEND =
+    (window.location.protocol === 'http:' || window.location.protocol === 'https:') &&
+    window.location.pathname.startsWith('/app')
+      ? `${window.location.origin}/api/buscar`
+      : DEFAULT_BACKEND;
+
+  let tipoBuscaExterna = 'numero';
   let filtroAbaLocalAtual = 'TODOS';
-  const URL_BACKEND = 'https://jussmart-backend.onrender.com/api/buscar';
+  let ultimosResultadosBusca = [];
+  let toastTimer = null;
 
   const baseInicial = [
     {
       id: 1,
-      numero: "8004080-34.2022.8.05.0146",
-      tribunal: "TJBA",
-      situacao: "ATIVO",
-      assunto: "Exoneração de Alimentos",
-      orgaoJulgador: "Vara de Família - Comarca de Juazeiro",
-      ultimaMovimentacao: "Concluso para despacho/decisão do Juiz.",
-      link: "https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam"
+      numero: '8004080-34.2022.8.05.0146',
+      tribunal: 'TJBA',
+      situacao: 'ATIVO',
+      assunto: 'Exoneração de Alimentos',
+      orgaoJulgador: 'Vara de Família - Comarca de Juazeiro',
+      ultimaMovimentacao: 'Concluso para despacho/decisão do Juiz.',
+      link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 2,
-      numero: "8003476-44.2020.8.05.0146",
-      tribunal: "TJBA",
-      situacao: "ATIVO",
-      assunto: "Procedimento Comum / FUNPREV",
-      orgaoJulgador: "1ª Vara Fazenda Pública - Juazeiro",
-      ultimaMovimentacao: "Juntada de petição de manifestação da parte autora.",
-      link: "https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam"
+      numero: '8003476-44.2020.8.05.0146',
+      tribunal: 'TJBA',
+      situacao: 'ATIVO',
+      assunto: 'Procedimento Comum / FUNPREV',
+      orgaoJulgador: '1ª Vara Fazenda Pública - Juazeiro',
+      ultimaMovimentacao: 'Juntada de petição de manifestação da parte autora.',
+      link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 3,
-      numero: "0003373-96.2008.8.05.0146",
-      tribunal: "TJBA",
-      situacao: "INATIVO",
-      assunto: "Execução Contra a Fazenda Pública",
-      orgaoJulgador: "Vara da Fazenda Pública - Juazeiro",
-      ultimaMovimentacao: "Processo arquivado/finalizado - Precatório expedido.",
-      link: "https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam"
+      numero: '0003373-96.2008.8.05.0146',
+      tribunal: 'TJBA',
+      situacao: 'INATIVO',
+      assunto: 'Execução Contra a Fazenda Pública',
+      orgaoJulgador: 'Vara da Fazenda Pública - Juazeiro',
+      ultimaMovimentacao: 'Processo arquivado/finalizado - Precatório expedido.',
+      link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
     },
     {
       id: 4,
-      numero: "0063666-74.2011.8.05.0001",
-      tribunal: "TJBA",
-      situacao: "INATIVO",
-      assunto: "Ordinária / Gratificações PM",
-      orgaoJulgador: "6ª Vara da Fazenda Pública - Salvador",
-      ultimaMovimentacao: "Processo findo - Aguardando ordem de pagamento.",
-      link: "https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam"
-    }
+      numero: '0063666-74.2011.8.05.0001',
+      tribunal: 'TJBA',
+      situacao: 'INATIVO',
+      assunto: 'Ordinária / Gratificações PM',
+      orgaoJulgador: '6ª Vara da Fazenda Pública - Salvador',
+      ultimaMovimentacao: 'Processo findo - Aguardando ordem de pagamento.',
+      link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
+    },
   ];
 
-  function trocarModoPrincipal(modo) {
-    modoPrincipal = modo;
-    if (modo === 'central') {
-      document.getElementById('btnModoCentral').classList.add('active');
-      document.getElementById('btnModoBusca').classList.remove('active');
-      document.getElementById('secCentral').style.display = 'block';
-      document.getElementById('secBusca').style.display = 'none';
-    } else {
-      document.getElementById('btnModoBusca').classList.add('active');
-      document.getElementById('btnModoCentral').classList.remove('active');
-      document.getElementById('secBusca').style.display = 'block';
-      document.getElementById('secCentral').style.display = 'none';
+  function escapeHtml(valor) {
+    return String(valor ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeHttpUrl(url, fallback) {
+    const padrao = fallback || 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam';
+    try {
+      const parsed = new URL(String(url || padrao));
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : padrao;
+    } catch (_) {
+      return padrao;
     }
+  }
+
+  function formatarCNJ(valor) {
+    const digitos = String(valor || '').replace(/\D/g, '');
+    if (digitos.length !== 20) return String(valor || '').trim();
+    return digitos.replace(/^(\d{7})(\d{2})(\d{4})(\d{1})(\d{2})(\d{4})$/, '$1-$2.$3.$4.$5.$6');
+  }
+
+  function detectarSiglaTribunal(textoNumero, textoOrgao) {
+    const digitos = String(textoNumero || '').replace(/\D/g, '');
+    const estados = {
+      '01': 'AC', '02': 'AL', '03': 'AP', '04': 'AM', '05': 'BA', '06': 'CE',
+      '07': 'DFT', '08': 'ES', '09': 'GO', '10': 'MA', '11': 'MT', '12': 'MS',
+      '13': 'MG', '14': 'PA', '15': 'PB', '16': 'PR', '17': 'PE', '18': 'PI',
+      '19': 'RJ', '20': 'RN', '21': 'RS', '22': 'RO', '23': 'RR', '24': 'SC',
+      '25': 'SE', '26': 'SP', '27': 'TO',
+    };
+    if (digitos.length === 20) {
+      const j = digitos.slice(13, 14);
+      const tr = digitos.slice(14, 16);
+      if (j === '8' && estados[tr]) return `TJ${estados[tr]}`;
+      if (j === '4') return `TRF${parseInt(tr, 10)}`;
+      if (j === '5') return tr === '00' ? 'TST' : `TRT${parseInt(tr, 10)}`;
+      if (j === '6') return tr === '00' ? 'TSE' : `TRE-${estados[tr] || tr}`;
+      if (j === '3') return 'STJ';
+      if (j === '7') return 'STM';
+    }
+    const match = String(textoOrgao || '').match(/\b(TJ[A-Z]{2,3}|TRF\d|TRT\d{1,2}|STJ|STF|TST)\b/i);
+    return match ? match[1].toUpperCase() : 'CNJ';
+  }
+
+  function mostrarToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.style.display = 'none';
+    }, 2600);
   }
 
   function obterProcessosLocais() {
-    const dados = localStorage.getItem('jussmart_carteira');
-    if (!dados || JSON.parse(dados).length === 0) {
-      localStorage.setItem('jussmart_carteira', JSON.stringify(baseInicial));
-      return baseInicial;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(baseInicial));
+        return [...baseInicial];
+      }
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [...baseInicial];
+    } catch (_) {
+      return [...baseInicial];
     }
-    return JSON.parse(dados);
-  }
-
-  function reporProcessosPadrao() {
-    localStorage.setItem('jussmart_carteira', JSON.stringify(baseInicial));
-    renderizarCentralLocal();
-    alert('Dados da Central repostos com sucesso!');
   }
 
   function guardarProcessosLocais(lista) {
-    localStorage.setItem('jussmart_carteira', JSON.stringify(lista));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+    } catch (_) {
+      mostrarToast('Não foi possível salvar no armazenamento do celular.');
+    }
+    renderizarCentralLocal();
+  }
+
+  function trocarModoPrincipal(modo) {
+    const isCentral = modo === 'central';
+    document.getElementById('btnModoCentral').classList.toggle('active', isCentral);
+    document.getElementById('btnModoBusca').classList.toggle('active', !isCentral);
+    document.getElementById('secCentral').style.display = isCentral ? 'block' : 'none';
+    document.getElementById('secBusca').style.display = isCentral ? 'none' : 'block';
+  }
+
+  function filtrarAbaLocal(aba) {
+    filtroAbaLocalAtual = aba;
+    document.querySelectorAll('#tabsCentral .tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.aba === aba);
+    });
     renderizarCentralLocal();
   }
 
   function renderizarCentralLocal() {
     const lista = obterProcessosLocais();
-    const inputEl = document.getElementById('filterInput');
-    const termo = inputEl ? inputEl.value.toLowerCase() : '';
+    const termo = (document.getElementById('filterInput').value || '').toLowerCase().trim();
     const container = document.getElementById('listaProcessosLocais');
 
-    if (!container) return;
+    document.getElementById('cntTodos').textContent = lista.length;
+    document.getElementById('cntAtivos').textContent = lista.filter((p) => p.situacao === 'ATIVO').length;
+    document.getElementById('cntInativos').textContent = lista.filter((p) => p.situacao === 'INATIVO').length;
 
-    document.getElementById('cntTodos').innerText = lista.length;
-    document.getElementById('cntAtivos').innerText = lista.filter(p => p.situacao === 'ATIVO').length;
-    document.getElementById('cntInativos').innerText = lista.filter(p => p.situacao === 'INATIVO').length;
-
-    let filtrados = lista.filter(p => {
-      const okAba = (filtroAbaLocalAtual === 'TODOS') || (p.situacao === filtroAbaLocalAtual);
-      const okTexto = p.numero.toLowerCase().includes(termo) ||
-                      p.assunto.toLowerCase().includes(termo) ||
-                      p.orgaoJulgador.toLowerCase().includes(termo);
-      return okAba && okTexto;
+    const filtrados = lista.filter((p) => {
+      const okAba = filtroAbaLocalAtual === 'TODOS' || p.situacao === filtroAbaLocalAtual;
+      const texto = `${p.numero} ${p.assunto} ${p.orgaoJulgador} ${p.tribunal}`.toLowerCase();
+      return okAba && (!termo || texto.includes(termo));
     });
 
     if (filtrados.length === 0) {
-      container.innerHTML = `<p style="text-align: center; color: #64748b; font-size: 0.85rem; padding: 20px;">Nenhum processo nesta vista.</p>`;
+      container.innerHTML = '<p class="empty-msg">Nenhum processo nesta vista.</p>';
       return;
     }
 
-    let html = '';
-    filtrados.forEach(p => {
-      const isAtivo = p.situacao === 'ATIVO';
-      const badgeClass = isAtivo ? 'badge-ativo' : 'badge-inativo';
-      const statusTexto = isAtivo ? '🟢 ATIVO' : '🔴 INATIVO';
+    container.innerHTML = filtrados
+      .map((p) => {
+        const isAtivo = p.situacao === 'ATIVO';
+        const badgeClass = isAtivo ? 'badge-ativo' : 'badge-inativo';
+        const statusTexto = isAtivo ? '🟢 ATIVO' : '🔴 INATIVO';
+        const toggleTexto = isAtivo ? 'Arquivar' : 'Reativar';
+        const linkSeguro = safeHttpUrl(p.link);
 
-      html += `
-        <div class="card">
-          <div class="card-top">
-            <span class="badge-tj">${p.tribunal || 'TJBA'}</span>
-            <span class="${badgeClass}">${statusTexto}</span>
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="badge-tj">${escapeHtml(p.tribunal || 'TJBA')}</span>
+              <span class="${badgeClass}">${statusTexto}</span>
+            </div>
+            <div class="card-title">${escapeHtml(p.assunto || 'Sem título')}</div>
+            <div class="card-num">Nº: ${escapeHtml(p.numero)}</div>
+            <div class="card-detail">${escapeHtml(p.orgaoJulgador || 'Órgão não informado')}</div>
+            <div class="card-mov">📌 <b>Andamento:</b> ${escapeHtml(p.ultimaMovimentacao || 'Sem anotação')}</div>
+            <div class="card-actions">
+              <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(p.numero)}">📋 Copiar</button>
+              <button class="btn-action btn-status" type="button" data-action="toggle" data-id="${escapeHtml(p.id)}">↺ ${toggleTexto}</button>
+              <a href="${escapeHtml(linkSeguro)}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Abrir</a>
+              <button class="btn-action btn-delete" type="button" title="Remover" aria-label="Remover processo" data-action="delete" data-id="${escapeHtml(p.id)}">🗑️</button>
+            </div>
           </div>
-          <div class="card-title">${p.assunto}</div>
-          <div class="card-num">Nº: ${p.numero}</div>
-          <div class="card-detail">${p.orgaoJulgador}</div>
-          <div class="card-mov">📌 <b>Andamento:</b> ${p.ultimaMovimentacao}</div>
-          <div class="card-actions">
-            <button class="btn-action btn-copy" onclick="copiarNumero('${p.numero}', this)">📋 Copiar Nº</button>
-            <a href="${p.link || 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam'}" target="_blank" class="btn-action btn-access">🔗 Abrir PJe</a>
-            <button class="btn-action btn-delete" onclick="removerProcesso(${p.id})">🗑️</button>
-          </div>
-        </div>
-      `;
+        `;
+      })
+      .join('');
+  }
+
+  function abrirModal() {
+    document.getElementById('modalForm').classList.add('open');
+    document.getElementById('formNum').focus();
+  }
+
+  function fecharModal() {
+    document.getElementById('modalForm').classList.remove('open');
+  }
+
+  function limparFormularioModal() {
+    document.getElementById('formNum').value = '';
+    document.getElementById('formAssunto').value = '';
+    document.getElementById('formOrgao').value = '';
+    document.getElementById('formSituacao').value = 'ATIVO';
+    document.getElementById('formMov').value = '';
+  }
+
+  function salvarNovoProcesso() {
+    const numeroRaw = document.getElementById('formNum').value.trim();
+    const assunto = document.getElementById('formAssunto').value.trim();
+    const orgao = document.getElementById('formOrgao').value.trim();
+    const situacao = document.getElementById('formSituacao').value === 'INATIVO' ? 'INATIVO' : 'ATIVO';
+    const mov = document.getElementById('formMov').value.trim();
+
+    if (!numeroRaw) {
+      mostrarToast('Informe o número do processo.');
+      return;
+    }
+
+    const numeroFormatado = formatarCNJ(numeroRaw);
+    const tribunal = detectarSiglaTribunal(numeroFormatado, orgao);
+    const lista = obterProcessosLocais();
+
+    const novo = {
+      id: Date.now(),
+      numero: numeroFormatado,
+      tribunal,
+      situacao,
+      assunto: assunto || 'Processo Cadastrado',
+      orgaoJulgador: orgao || `Tribunal ${tribunal}`,
+      ultimaMovimentacao: mov || 'Cadastrado manualmente na Central.',
+      link:
+        tribunal === 'TJBA'
+          ? 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam'
+          : `https://www.jusbrasil.com.br/busca?q=${encodeURIComponent(numeroFormatado)}`,
+    };
+
+    lista.unshift(novo);
+    guardarProcessosLocais(lista);
+    limparFormularioModal();
+    fecharModal();
+    mostrarToast('Processo salvo na Central!');
+  }
+
+  function removerProcesso(id) {
+    if (!confirm('Remover este processo da sua Central local?')) return;
+    const lista = obterProcessosLocais().filter((p) => String(p.id) !== String(id));
+    guardarProcessosLocais(lista);
+    mostrarToast('Processo removido.');
+  }
+
+  function alternarStatusProcesso(id) {
+    const lista = obterProcessosLocais().map((p) => {
+      if (String(p.id) !== String(id)) return p;
+      return { ...p, situacao: p.situacao === 'ATIVO' ? 'INATIVO' : 'ATIVO' };
     });
-
-    container.innerHTML = html;
+    guardarProcessosLocais(lista);
   }
 
-  function filtrarAbaLocal(aba) {
-    filtroAbaLocalAtual = aba;
-    document.querySelectorAll('#secCentral .tab-btn').forEach(b => b.classList.remove('active'));
-    if (aba === 'TODOS') document.getElementById('tabTodos').classList.add('active');
-    if (aba === 'ATIVO') document.getElementById('tabAtivos').classList.add('active');
-    if (aba === 'INATIVO') document.getElementById('tabInativos').classList.add('active');
-    renderizarCentralLocal();
-  }
-
-  function filtrarListaLocal() {
-    renderizarCentralLocal();
+  function reporProcessosPadrao() {
+    if (!confirm('Restaurar a lista inicial? Processos adicionados manualmente serão substituídos.')) return;
+    guardarProcessosLocais([...baseInicial]);
+    mostrarToast('Dados iniciais restaurados.');
   }
 
   function alterarTipoBusca(tipo) {
     tipoBuscaExterna = tipo;
-    document.querySelectorAll('#secBusca .tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#tabsTipoBusca .tab-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tipo === tipo);
+    });
     const label = document.getElementById('labelTipoBusca');
+    const hint = document.getElementById('hintTipoBusca');
     const input = document.getElementById('inputBuscaExterna');
 
-    if (tipo === 'cpf') {
-      document.getElementById('btnTipoCpf').classList.add('active');
-      label.innerText = 'Digite o CPF ou CNPJ para pesquisar';
-      input.placeholder = 'Ex: 000.000.000-00';
-    } else if (tipo === 'numero') {
-      document.getElementById('btnTipoNum').classList.add('active');
-      label.innerText = 'Digite o Número Unificado do Processo';
+    if (tipo === 'numero') {
+      label.textContent = 'Digite o Número Unificado do Processo (20 dígitos)';
+      hint.textContent = 'O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).';
+      input.inputMode = 'numeric';
       input.placeholder = 'Ex: 8004080-34.2022.8.05.0146';
+    } else if (tipo === 'cpf') {
+      label.textContent = 'Digite o CPF ou CNPJ para atalho direto';
+      hint.textContent = 'Por causa da LGPD, a API pública do DataJud não pesquisa por CPF/CNPJ — abriremos atalhos diretos.';
+      input.inputMode = 'numeric';
+      input.placeholder = 'Ex: 000.000.000-00';
     } else {
-      document.getElementById('btnTipoNome').classList.add('active');
-      label.innerText = 'Digite o Nome Completo';
+      label.textContent = 'Digite o Nome Completo para atalho direto';
+      hint.textContent = 'Por causa da LGPD, a API pública do DataJud não pesquisa por nome — abriremos atalhos diretos.';
+      input.inputMode = 'text';
       input.placeholder = 'Ex: Maria das Dores Silva';
     }
+    input.value = '';
+    document.getElementById('areaResultadosBusca').innerHTML = '';
+  }
+
+  function renderizarCardAtalho(valor, mensagem) {
+    const area = document.getElementById('areaResultadosBusca');
+    const encoded = encodeURIComponent(valor);
+    const nota =
+      mensagem ||
+      'A API pública do CNJ restringe consultas diretas por CPF/Nome devido à LGPD (Portaria nº 160/2020). Use os atalhos abaixo para consultar em 1 toque:';
+
+    area.innerHTML = `
+      <div class="card">
+        <div class="card-top">
+          <span class="badge-tj">PJe / Jusbrasil</span>
+          <span class="badge-aviso">CONSULTA DIRETA</span>
+        </div>
+        <div class="card-num">Pesquisa: ${escapeHtml(valor)}</div>
+        <div class="card-detail">Acesso direto ao portal público</div>
+        <div class="card-mov">📌 ${escapeHtml(nota)}</div>
+        <div class="card-actions">
+          <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(valor)}">📋 Copiar Termo</button>
+          <a href="https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 PJe TJBA</a>
+          <a href="https://www.jusbrasil.com.br/busca?q=${encoded}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Jusbrasil</a>
+        </div>
+      </div>
+    `;
   }
 
   async function executarBuscaExterna() {
     const valor = document.getElementById('inputBuscaExterna').value.trim();
     const area = document.getElementById('areaResultadosBusca');
     const loading = document.getElementById('loadingMsg');
+    const btn = document.getElementById('btnExecutarBusca');
 
     if (!valor) {
-      alert('Por favor, digite um valor para pesquisar.');
+      mostrarToast('Digite um valor para pesquisar.');
+      return;
+    }
+
+    if (tipoBuscaExterna === 'cpf' || tipoBuscaExterna === 'nome') {
+      ultimosResultadosBusca = [];
+      renderizarCardAtalho(valor);
+      return;
+    }
+
+    const digitos = valor.replace(/\D/g, '');
+    if (digitos.length !== 20) {
+      mostrarToast('O número CNJ deve ter 20 dígitos.');
       return;
     }
 
     loading.style.display = 'block';
+    btn.disabled = true;
     area.innerHTML = '';
 
     try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45000);
+
       const resp = await fetch(URL_BACKEND, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tipo: tipoBuscaExterna, valor: valor })
+        body: JSON.stringify({ tipo: 'numero', termo: valor }),
+        signal: controller.signal,
       });
+      clearTimeout(timeoutId);
 
       const dados = await resp.json();
       loading.style.display = 'none';
+      btn.disabled = false;
 
-      if (dados.sucesso && dados.processos && dados.processos.length > 0) {
-        let html = `<h2 style="font-size:0.85rem; color:#94a3b8; margin-bottom:10px;">RESULTADOS ENCONTRADOS (${dados.processos.length})</h2>`;
-        dados.processos.forEach(p => {
-          html += `
-            <div class="card">
-              <div class="card-top">
-                <span class="badge-tj">${p.tribunal}</span>
-                <span class="badge-ativo">DataJud CNJ</span>
+      if (!resp.ok) {
+        renderizarCardAtalho(valor, dados.erro || `Erro HTTP ${resp.status} no servidor.`);
+        return;
+      }
+
+      if (dados.sucesso && Array.isArray(dados.processos) && dados.processos.length > 0) {
+        ultimosResultadosBusca = dados.processos;
+        const header = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">RESULTADOS NO DATAJUD (${dados.processos.length})</h2>`;
+        const cards = dados.processos
+          .map((p, idx) => {
+            const isAtivo = p.situacao !== 'INATIVO';
+            const movs = Array.isArray(p.movimentosRecentes) ? p.movimentosRecentes : [];
+            const movsHtml =
+              movs.length > 1
+                ? `<ul class="mov-list">${movs
+                    .slice(1, 4)
+                    .map((m) => `<li>${escapeHtml(m.data)} — ${escapeHtml(m.nome)}</li>`)
+                    .join('')}</ul>`
+                : '';
+
+            return `
+              <div class="card">
+                <div class="card-top">
+                  <span class="badge-tj">${escapeHtml(p.tribunal || 'CNJ')} • ${escapeHtml(p.grau || '')}</span>
+                  <span class="${isAtivo ? 'badge-ativo' : 'badge-inativo'}">${escapeHtml(p.status || 'Ativo')}</span>
+                </div>
+                <div class="card-title">${escapeHtml(p.classe || 'Procedimento Judicial')}</div>
+                <div class="card-num">Nº: ${escapeHtml(p.numero || p.numeroProcesso)}</div>
+                <div class="card-detail">${escapeHtml(p.orgaoJulgador || 'Órgão não informado')} • Ajuizado: ${escapeHtml(p.dataAjuizamento || 'N/A')}</div>
+                <div class="card-mov">
+                  📌 <b>Última (${escapeHtml(p.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(p.ultimaMovimentacao?.nome || 'Sem registro')}
+                  ${movsHtml}
+                </div>
+                <div class="card-actions">
+                  <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(p.numero || p.numeroProcesso)}">📋 Copiar</button>
+                  <button class="btn-action btn-save-central" type="button" data-action="save-result" data-index="${idx}">➕ Salvar</button>
+                  <a href="${escapeHtml(safeHttpUrl(p.linkConsulta))}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Portal</a>
+                </div>
               </div>
-              <div class="card-title">${p.classe || 'Procedimento Judicial'}</div>
-              <div class="card-num">Nº: ${p.numero}</div>
-              <div class="card-detail">${p.orgaoJulgador}</div>
-              <div class="card-mov">📌 <b>Data de Ajuizamento:</b> ${p.dataAjuizamento || 'Não informada'}</div>
-              <div class="card-actions">
-                <button class="btn-action btn-copy" onclick="copiarNumero('${p.numero}', this)">📋 Copiar Nº</button>
-                <a href="${p.linkConsulta}" target="_blank" class="btn-action btn-access">🔗 Abrir PJe</a>
-              </div>
-            </div>
-          `;
-        });
-        area.innerHTML = html;
+            `;
+          })
+          .join('');
+        area.innerHTML = header + cards;
       } else {
-        renderizarCardAtalhoPJe(valor);
+        ultimosResultadosBusca = [];
+        renderizarCardAtalho(
+          formatarCNJ(digitos),
+          dados.aviso || 'Nenhum processo público encontrado no DataJud.'
+        );
       }
     } catch (err) {
       loading.style.display = 'none';
-      renderizarCardAtalhoPJe(valor);
+      btn.disabled = false;
+      ultimosResultadosBusca = [];
+      const motivo =
+        err && err.name === 'AbortError'
+          ? 'O servidor demorou para responder (plano gratuito pode estar acordando). Tente novamente ou use os atalhos:'
+          : 'Não foi possível conectar ao servidor agora. Use os atalhos diretos enquanto isso:';
+      renderizarCardAtalho(formatarCNJ(digitos), motivo);
     }
   }
 
-  function renderizarCardAtalhoPJe(valor) {
-    const area = document.getElementById('areaResultadosBusca');
-    const encoded = encodeURIComponent(valor);
-    area.innerHTML = `
-      <div class="card">
-        <div class="card-top">
-          <span class="badge-tj">TJBA / PJe</span>
-          <span class="badge-inativo">CONSULTA DIRETA</span>
-        </div>
-        <div class="card-num">Pesquisa: ${valor}</div>
-        <div class="card-detail">Acesso Direto ao Portal do Tribunal</div>
-        <div class="card-mov">📌 A API pública do CNJ restringe retornos diretos por CPF/Nome devido à LGPD. Utilize os botões abaixo para consultar no PJe ou Jusbrasil em 1 toque:</div>
-        <div class="card-actions">
-          <button class="btn-action btn-copy" onclick="copiarNumero('${valor}', this)">📋 Copiar Termo</button>
-          <a href="https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam" target="_blank" class="btn-action btn-access">🔗 PJe TJBA</a>
-          <a href="https://www.jusbrasil.com.br/busca?q=${encoded}" target="_blank" class="btn-action btn-access">🔗 Jusbrasil</a>
-        </div>
-      </div>
-    `;
+  function salvarResultadoNaCentral(index) {
+    const p = ultimosResultadosBusca[Number(index)];
+    if (!p) return;
+
+    const numero = p.numero || p.numeroProcesso;
+    const lista = obterProcessosLocais();
+    const jaExiste = lista.some(
+      (item) => String(item.numero).replace(/\D/g, '') === String(numero).replace(/\D/g, '')
+    );
+    if (jaExiste) {
+      mostrarToast('Esse processo já está na sua Central.');
+      return;
+    }
+
+    lista.unshift({
+      id: Date.now(),
+      numero,
+      tribunal: p.tribunal || 'CNJ',
+      situacao: p.situacao === 'INATIVO' ? 'INATIVO' : 'ATIVO',
+      assunto: p.classe || 'Processo DataJud',
+      orgaoJulgador: p.orgaoJulgador || 'Não informado',
+      ultimaMovimentacao: `${p.ultimaMovimentacao?.data || 'N/A'} — ${p.ultimaMovimentacao?.nome || 'Sem registro'}`,
+      link: safeHttpUrl(p.linkConsulta),
+    });
+
+    guardarProcessosLocais(lista);
+    mostrarToast('Salvo na Minha Central!');
   }
 
-  function copiarNumero(num, btn) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(num);
-    } else {
-      const temp = document.createElement('input');
-      temp.val
+  async function copiarTexto(texto) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(texto);
+      } else {
+        const temp = document.createElement('textarea');
+        temp.value = texto;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+      }
+      mostrarToast('Copiado!');
+    } catch (_) {
+      mostrarToast('Não foi possível copiar automaticamente.');
+    }
+  }
+
+  function tratarCliqueAcao(event) {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+
+    if (action === 'copy') copiarTexto(btn.dataset.value || '');
+    if (action === 'delete') removerProcesso(btn.dataset.id);
+    if (action === 'toggle') alternarStatusProcesso(btn.dataset.id);
+    if (action === 'save-result') salvarResultadoNaCentral(btn.dataset.index);
+  }
+
+  // Registro de eventos
+  document.getElementById('btnModoCentral').addEventListener('click', () => trocarModoPrincipal('central'));
+  document.getElementById('btnModoBusca').addEventListener('click', () => trocarModoPrincipal('busca'));
+  document.getElementById('btnAbrirModal').addEventListener('click', abrirModal);
+  document.getElementById('btnCancelarModal').addEventListener('click', fecharModal);
+  document.getElementById('btnSalvarModal').addEventListener('click', salvarNovoProcesso);
+  document.getElementById('btnReporPadrao').addEventListener('click', reporProcessosPadrao);
+  document.getElementById('btnExecutarBusca').addEventListener('click', executarBuscaExterna);
+  document.getElementById('filterInput').addEventListener('input', renderizarCentralLocal);
+  document.getElementById('listaProcessosLocais').addEventListener('click', tratarCliqueAcao);
+  document.getElementById('areaResultadosBusca').addEventListener('click', tratarCliqueAcao);
+
+  document.getElementById('modalForm').addEventListener('click', (e) => {
+    if (e.target.id === 'modalForm') fecharModal();
+  });
+
+  document.getElementById('tabsCentral').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-aba]');
+    if (btn) filtrarAbaLocal(btn.dataset.aba);
+  });
+
+  document.getElementById('tabsTipoBusca').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tipo]');
+    if (btn) alterarTipoBusca(btn.dataset.tipo);
+  });
+
+  document.getElementById('inputBuscaExterna').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') executarBuscaExterna();
+  });
+
+  renderizarCentralLocal();
+</script>
+</body>
+</html>

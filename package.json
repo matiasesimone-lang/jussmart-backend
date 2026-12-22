@@ -1,10 +1,14 @@
 {
   "name": "jussmart-backend",
-  "version": "1.0.0",
-  "description": "Backend para busca unificada no Datajud",
+  "version": "2.0.0",
+  "description": "Backend e PWA 0800 para consulta unificada no DataJud/CNJ (91 tribunais)",
   "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --check server.js && node test.js"
   },
   "dependencies": {
     "axios": "^1.6.0",

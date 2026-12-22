@@ -1,139 +1,473 @@
 const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
+const path = require('path');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 
 const PORT = process.env.PORT || 3000;
-const API_KEY = "APIKey c3VwZXJ1c2VyaW5mcmE6N2M1YjI4NjgtM2M1Yi00OWU1LTk1OWEtN2IzYjU0YWIyYTM4";
+
+// Chave pública publicada na Datajud-Wiki do CNJ (pode ser rotacionada a qualquer momento).
+// Prefira configurar a variável de ambiente DATAJUD_API_KEY no Render.
+const DEFAULT_PUBLIC_DATAJUD_KEY =
+  'TXpyMllLSUJIOW84aDU4bldtY2M6ZnQxaTN0WkxRcENaanQzWU9aRGw2dw==';
+const RAW_KEY = (process.env.DATAJUD_API_KEY || DEFAULT_PUBLIC_DATAJUD_KEY).trim();
+const AUTH_HEADER = RAW_KEY.startsWith('APIKey ') ? RAW_KEY : `APIKey ${RAW_KEY}`;
+
+const DATAJUD_BASE_URL = 'https://api-publica.datajud.cnj.jus.br';
+
+// Estados mapeados pelo código TR da Resolução CNJ nº 65/2008
+const ESTADOS_TR = {
+  '01': 'ac', '02': 'al', '03': 'ap', '04': 'am', '05': 'ba',
+  '06': 'ce', '07': 'dft', '08': 'es', '09': 'go', '10': 'ma',
+  '11': 'mt', '12': 'ms', '13': 'mg', '14': 'pa', '15': 'pb',
+  '16': 'pr', '17': 'pe', '18': 'pi', '19': 'rj', '20': 'rn',
+  '21': 'rs', '22': 'ro', '23': 'rr', '24': 'sc', '25': 'se',
+  '26': 'sp', '27': 'to',
+};
+
+const LINKS_PORTAIS = {
+  tjba: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
+  tjpe: 'https://pje.tjpe.jus.br/1g/ConsultaPublica/listView.seam',
+  tjsp: 'https://esaj.tjsp.jus.br/cpopg/open.do',
+  tjrj: 'https://www3.tjrj.jus.br/consultaprocessual/',
+  tjmg: 'https://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp',
+  tjdft: 'https://pje.tjdft.jus.br/pje/ConsultaPublica/listView.seam',
+  tjce: 'https://esaj.tjce.jus.br/cpopg/open.do',
+  trf1: 'https://pje1g.trf1.jus.br/consultapublica/ConsultaPublica/listView.seam',
+  trf2: 'https://eproc.trf2.jus.br/',
+  trf3: 'https://pje1g.trf3.jus.br/pje/ConsultaPublica/listView.seam',
+  trf4: 'https://www.trf4.jus.br/',
+  trf5: 'https://pje.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam',
+  trf6: 'https://pje1g.trf6.jus.br/consultapublica/ConsultaPublica/listView.seam',
+};
+
+// Lista oficial completa (91 tribunais) — https://datajud-wiki.cnj.jus.br/api-publica/endpoints/
+const TRIBUNAIS_SUPERIORES = ['tst', 'tse', 'stj', 'stm'];
+const TRIBUNAIS_FEDERAIS = ['trf1', 'trf2', 'trf3', 'trf4', 'trf5', 'trf6'];
+const TRIBUNAIS_ESTADUAIS = Object.values(ESTADOS_TR).map((uf) => `tj${uf}`);
+const TRIBUNAIS_TRABALHO = Array.from({ length: 24 }, (_, i) => `trt${i + 1}`);
+const TRIBUNAIS_ELEITORAIS = Object.values(ESTADOS_TR).map((uf) => `tre-${uf}`);
+const TRIBUNAIS_MILITARES = ['tjmmg', 'tjmrs', 'tjmsp'];
 
 const TRIBUNAIS = [
-  "API_PUBLICA_TJBA", "API_PUBLICA_TJPE", "API_PUBLICA_TJCE", "API_PUBLICA_TJAL",
-  "API_PUBLICA_TJMA", "API_PUBLICA_TJPB", "API_PUBLICA_TJPI", "API_PUBLICA_TJRN",
-  "API_PUBLICA_TJSE", "API_PUBLICA_TJSP", "API_PUBLICA_TJRJ", "API_PUBLICA_TJMG",
-  "API_PUBLICA_TJRS", "API_PUBLICA_TJPR", "API_PUBLICA_TJSC", "API_PUBLICA_TJDF",
-  "API_PUBLICA_TJGO", "API_PUBLICA_TJMT", "API_PUBLICA_MS", "API_PUBLICA_TJAM",
-  "API_PUBLICA_TJPA", "API_PUBLICA_TJAP", "API_PUBLICA_TJAC", "API_PUBLICA_TJRO",
-  "API_PUBLICA_TJRR", "API_PUBLICA_TO", "API_PUBLICA_TRF1", "API_PUBLICA_TRF2",
-  "API_PUBLICA_TRF3", "API_PUBLICA_TRF4", "API_PUBLICA_TRF5", "API_PUBLICA_TRF6"
+  ...TRIBUNAIS_SUPERIORES,
+  ...TRIBUNAIS_FEDERAIS,
+  ...TRIBUNAIS_ESTADUAIS,
+  ...TRIBUNAIS_TRABALHO,
+  ...TRIBUNAIS_ELEITORAIS,
+  ...TRIBUNAIS_MILITARES,
 ];
 
-app.get('/', (req, res) => {
-  res.json({ status: "Servidor JusSmart ativo!", total_tribunais: TRIBUNAIS.length });
-});
+const TRIBUNAIS_SET = new Set(TRIBUNAIS);
 
-app.post('/consultar', async (req, res) => {
-  const { tipo, termo, numero_processo } = req.body;
-  const valorBusca = termo || numero_processo;
+// Conjunto menor usado como fallback caso não seja possível identificar o tribunal pelo nº CNJ
+const TRIBUNAIS_ESTADUAIS_E_FEDERAIS = [...TRIBUNAIS_ESTADUAIS, ...TRIBUNAIS_FEDERAIS];
 
-  if (!valorBusca) {
-    return res.status(400).json({ erro: "Termo de busca não fornecido." });
+function extrairApenasDigitos(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+function formatarNumeroCNJ(digitos) {
+  const limpo = extrairApenasDigitos(digitos);
+  if (limpo.length !== 20) return String(digitos || '');
+  return limpo.replace(
+    /^(\d{7})(\d{2})(\d{4})(\d{1})(\d{2})(\d{4})$/,
+    '$1-$2.$3.$4.$5.$6'
+  );
+}
+
+/**
+ * Identifica o alias oficial do DataJud a partir dos 20 dígitos do número CNJ:
+ * NNNNNNN-DD.AAAA.J.TR.OOOO
+ */
+function identificarTribunalPorCNJ(numeroProcesso) {
+  const digitos = extrairApenasDigitos(numeroProcesso);
+  if (digitos.length !== 20) return null;
+
+  const j = digitos.slice(13, 14);
+  const tr = digitos.slice(14, 16);
+
+  if (j === '3') return 'stj';
+  if (j === '4') {
+    const trNum = parseInt(tr, 10);
+    if (trNum >= 1 && trNum <= 6) return `trf${trNum}`;
+    return null;
+  }
+  if (j === '5') {
+    const trNum = parseInt(tr, 10);
+    if (trNum === 0) return 'tst';
+    if (trNum >= 1 && trNum <= 24) return `trt${trNum}`;
+    return null;
+  }
+  if (j === '6') {
+    if (tr === '00') return 'tse';
+    const uf = ESTADOS_TR[tr];
+    return uf ? `tre-${uf}` : null;
+  }
+  if (j === '7') return 'stm';
+  if (j === '8') {
+    const uf = ESTADOS_TR[tr];
+    return uf ? `tj${uf}` : null;
+  }
+  if (j === '9') {
+    if (tr === '13') return 'tjmmg';
+    if (tr === '21') return 'tjmrs';
+    if (tr === '26') return 'tjmsp';
+    return null;
   }
 
-  let resultados = {};
-  let queryPayload = {};
+  return null;
+}
 
-  if (tipo === 'cpf') {
-    const apenasNumeros = valorBusca.replace(/\D/g, '');
-    let cpfFormatado = apenasNumeros;
-    if (apenasNumeros.length === 11) {
-      cpfFormatado = apenasNumeros.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
-    } else if (apenasNumeros.length === 14) {
-      cpfFormatado = apenasNumeros.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
-    }
+function linkConsultaTribunal(siglaOuAlias, numeroFormatado) {
+  const key = String(siglaOuAlias || '')
+    .toLowerCase()
+    .replace(/^api_publica_/, '');
+  if (LINKS_PORTAIS[key]) return LINKS_PORTAIS[key];
+  const encoded = encodeURIComponent(numeroFormatado || key.toUpperCase());
+  return `https://www.jusbrasil.com.br/busca?q=${encoded}`;
+}
 
-    queryPayload = {
-      query: {
-        bool: {
-          should: [
-            { match: { "qualificacaoEnvolvido.numeroDocumento": apenasNumeros } },
-            { match: { "qualificacaoEnvolvido.numeroDocumento": cpfFormatado } },
-            { match: { "presents.cpfCnpj": apenasNumeros } },
-            { match: { "presents.cpfCnpj": cpfFormatado } }
-          ]
-        }
-      }
-    };
-  } else if (tipo === 'nome') {
-    queryPayload = {
-      query: {
-        bool: {
-          should: [
-            { match_phrase: { "presents.nome": valorBusca } },
-            { match_phrase: { "qualificacaoEnvolvido.nome": valorBusca } },
-            { match_phrase: { "nome": valorBusca } }
-          ]
-        }
-      }
-    };
-  } else {
-    const numeroLimpo = valorBusca.replace(/\D/g, '');
-    queryPayload = {
-      query: {
-        match: {
-          "numeroProcesso": numeroLimpo
-        }
-      }
-    };
+function formatarDataPtBR(valorData) {
+  if (!valorData) return 'N/A';
+  const raw = String(valorData);
+  // DataJud às vezes devolve formato compacto YYYYMMDDHHmmss
+  if (/^\d{14}$/.test(raw)) {
+    const yyyy = raw.slice(0, 4);
+    const mm = raw.slice(4, 6);
+    const dd = raw.slice(6, 8);
+    return `${dd}/${mm}/${yyyy}`;
   }
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return d.toLocaleDateString('pt-BR');
+}
 
-  const promessas = TRIBUNAIS.map(async (tribunal) => {
-    const url = `https://api-publica.datajud.cnj.jus.br/${tribunal}/_search`;
-    try {
-      const response = await axios.post(url, queryPayload, {
-        headers: {
-          'Authorization': API_KEY,
-          'Content-Type': 'application/json'
-        },
-        timeout: 12000
-      });
-
-      const hits = response.data?.hits?.hits || [];
-      const totalHits = response.data?.hits?.total?.value || 0;
-
-      const processosDetalhados = hits.map(hit => {
-        const source = hit._source || {};
-        const movimentos = source.movimentos || [];
-        
-        movimentos.sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora));
-        const ultimaMov = movimentos[0] || {};
-        const baixado = source.baixa || false;
-
-        return {
-          numeroProcesso: source.numeroProcesso || "Sem número registrado",
-          classe: source.classe?.nome || "Não informada",
-          tribunal: source.tribunal || tribunal.replace("API_PUBLICA_", ""),
-          status: baixado ? "Inativo / Arquivado" : "Ativo",
-          ultimaMovimentacao: {
-            nome: ultimaMov.nome || "Sem movimentação recente registrada",
-            data: ultimaMov.dataHora ? new Date(ultimaMov.dataHora).toLocaleDateString('pt-BR') : "N/A"
-          },
-          previsaoProximoAndamento: baixado 
-            ? "Processo arquivado. Sem previsão de movimentações automáticas." 
-            : "Estimativa de próxima movimentação em até 30 a 60 dias úteis."
-        };
-      });
-
-      resultados[tribunal] = {
-        status: totalHits > 0 ? "sucesso" : "sem_resultados",
-        total_encontrado: totalHits,
-        processos: processosDetalhados
-      };
-    } catch (error) {
-      resultados[tribunal] = {
-        status: "sem_resultados_ou_erro",
-        total_encontrado: 0,
-        processos: []
-      };
-    }
+function detectarBaixa(source, movimentosOrdenados) {
+  if (source.baixa === true) return true;
+  return movimentosOrdenados.slice(0, 10).some((m) => {
+    const codigo = Number(m?.codigo);
+    const nome = String(m?.nome || '').toLowerCase();
+    return (
+      codigo === 22 || // Baixa Definitiva (TPU/CNJ)
+      codigo === 861 || // Arquivado Definitivamente
+      nome.includes('baixa definitiva') ||
+      nome.includes('arquivado definitivamente') ||
+      nome.includes('arquivamento definitivo')
+    );
   });
+}
 
-  await Promise.all(promessas);
-  res.json(resultados);
+function normalizarProcesso(hit, alias) {
+  const source = hit?._source || {};
+  const movimentosBrutos = Array.isArray(source.movimentos) ? [...source.movimentos] : [];
+
+  movimentosBrutos.sort((a, b) => new Date(b?.dataHora || 0) - new Date(a?.dataHora || 0));
+  const ultimaMov = movimentosBrutos[0] || {};
+  const baixado = detectarBaixa(source, movimentosBrutos);
+  const numeroLimpo = source.numeroProcesso || '';
+  const numeroFormatado = formatarNumeroCNJ(numeroLimpo);
+  const tribunalSigla = (source.tribunal || alias).toUpperCase();
+  const assuntos = Array.isArray(source.assuntos)
+    ? source.assuntos.map((a) => a?.nome).filter(Boolean)
+    : [];
+
+  return {
+    numero: numeroFormatado || numeroLimpo || 'Sem número registrado',
+    numeroProcesso: numeroFormatado || numeroLimpo || 'Sem número registrado',
+    numeroLimpo,
+    tribunal: tribunalSigla,
+    alias,
+    grau: source.grau || 'N/A',
+    classe: source.classe?.nome || 'Não informada',
+    assuntos,
+    orgaoJulgador: source.orgaoJulgador?.nome || 'Não informado',
+    sistema: source.sistema?.nome || null,
+    dataAjuizamento: formatarDataPtBR(source.dataAjuizamento),
+    dataAtualizacao: formatarDataPtBR(source.dataHoraUltimaAtualizacao),
+    status: baixado ? 'Inativo / Arquivado' : 'Ativo',
+    situacao: baixado ? 'INATIVO' : 'ATIVO',
+    ultimaMovimentacao: {
+      nome: ultimaMov.nome || 'Sem movimentação recente registrada',
+      data: formatarDataPtBR(ultimaMov.dataHora),
+    },
+    movimentosRecentes: movimentosBrutos.slice(0, 5).map((m) => ({
+      codigo: m?.codigo ?? null,
+      nome: m?.nome || 'Movimentação',
+      data: formatarDataPtBR(m?.dataHora),
+    })),
+    previsaoProximoAndamento: baixado
+      ? 'Indício de baixa/arquivamento nas movimentações públicas.'
+      : 'Consulte o portal do tribunal para prazos oficiais (o DataJud tem atraso de atualização).',
+    linkConsulta: linkConsultaTribunal(alias, numeroFormatado || numeroLimpo),
+  };
+}
+
+async function consultarTribunal(alias, numeroLimpo) {
+  const url = `${DATAJUD_BASE_URL}/api_publica_${alias}/_search`;
+  const payload = {
+    size: 5,
+    query: {
+      match: {
+        numeroProcesso: numeroLimpo,
+      },
+    },
+  };
+
+  try {
+    const response = await axios.post(url, payload, {
+      headers: {
+        Authorization: AUTH_HEADER,
+        'Content-Type': 'application/json',
+      },
+      timeout: 12000,
+    });
+
+    const hits = response.data?.hits?.hits || [];
+    const totalHits = response.data?.hits?.total?.value ?? hits.length;
+    const processos = hits.map((hit) => normalizarProcesso(hit, alias));
+
+    return {
+      alias,
+      ok: true,
+      status: totalHits > 0 ? 'sucesso' : 'sem_resultados',
+      total_encontrado: totalHits,
+      processos,
+    };
+  } catch (error) {
+    const httpStatus = error.response?.status || null;
+    const detalhe =
+      httpStatus === 401 || httpStatus === 403
+        ? 'Chave pública do DataJud recusada/expirada (defina DATAJUD_API_KEY no servidor).'
+        : error.code === 'ECONNABORTED'
+          ? 'Tempo limite esgotado ao consultar o tribunal.'
+          : error.message;
+
+    return {
+      alias,
+      ok: false,
+      status: 'erro',
+      httpStatus,
+      erro: detalhe,
+      total_encontrado: 0,
+      processos: [],
+    };
+  }
+}
+
+async function executarEmLotes(itens, tamanhoLote, fn) {
+  const saida = [];
+  for (let i = 0; i < itens.length; i += tamanhoLote) {
+    const lote = itens.slice(i, i + tamanhoLote);
+    const parcial = await Promise.all(lote.map(fn));
+    saida.push(...parcial);
+  }
+  return saida;
+}
+
+function mensagemLGPD(tipo) {
+  const rotulo = tipo === 'cpf' ? 'CPF/CNPJ' : 'Nome da parte';
+  return (
+    `A API Pública do DataJud/CNJ não permite buscas por ${rotulo} ` +
+    'em razão da LGPD e da Portaria CNJ nº 160/2020. ' +
+    'Pesquise pelo número unificado do processo (20 dígitos) ou use os atalhos diretos para o PJe / Jusbrasil.'
+  );
+}
+
+async function processarConsulta(reqBody) {
+  const tipoRaw = String(reqBody?.tipo || 'numero').toLowerCase().trim();
+  const valorBruto = String(
+    reqBody?.termo ?? reqBody?.valor ?? reqBody?.numero_processo ?? ''
+  ).trim();
+  const tribunalExplicito = String(reqBody?.tribunal || '')
+    .toLowerCase()
+    .replace(/^api_publica_/, '')
+    .trim();
+
+  if (!valorBruto) {
+    return {
+      httpCode: 400,
+      body: { erro: 'Termo de busca não fornecido.' },
+    };
+  }
+
+  // Honestidade técnica: API pública do DataJud não indexa CPF/nome de partes (LGPD)
+  if (tipoRaw === 'cpf' || tipoRaw === 'nome') {
+    const aviso = mensagemLGPD(tipoRaw);
+    return {
+      httpCode: 200,
+      body: {
+        sucesso: false,
+        lgpdRestrito: true,
+        tipo: tipoRaw,
+        aviso,
+        total_encontrado: 0,
+        total_tribunais_consultados: 0,
+        processos: [],
+        resultadosPorTribunal: {},
+      },
+    };
+  }
+
+  const numeroLimpo = extrairApenasDigitos(valorBruto);
+  if (numeroLimpo.length !== 20) {
+    return {
+      httpCode: 400,
+      body: {
+        erro: 'Número de processo inválido. Informe os 20 dígitos do padrão CNJ (ex.: 8004080-34.2022.8.05.0146).',
+      },
+    };
+  }
+
+  // Roteamento inteligente: consulta 1 tribunal quando o nº CNJ ou o usuário indica o tribunal
+  let alvos = [];
+  let origemRota = 'cnj';
+
+  if (tribunalExplicito && TRIBUNAIS_SET.has(tribunalExplicito)) {
+    alvos = [tribunalExplicito];
+    origemRota = 'manual';
+  } else {
+    const detectado = identificarTribunalPorCNJ(numeroLimpo);
+    if (detectado && TRIBUNAIS_SET.has(detectado)) {
+      alvos = [detectado];
+      origemRota = 'cnj';
+    } else {
+      alvos = TRIBUNAIS_ESTADUAIS_E_FEDERAIS;
+      origemRota = 'fallback_amplo';
+    }
+  }
+
+  const respostas = await executarEmLotes(alvos, 8, (alias) =>
+    consultarTribunal(alias, numeroLimpo)
+  );
+
+  const resultadosPorTribunal = {};
+  const processos = [];
+  const erros = [];
+
+  for (const r of respostas) {
+    const chaveLegada = `API_PUBLICA_${r.alias.toUpperCase()}`;
+    resultadosPorTribunal[chaveLegada] = {
+      alias: r.alias,
+      status: r.status,
+      total_encontrado: r.total_encontrado,
+      processos: r.processos,
+      ...(r.erro ? { erro: r.erro, httpStatus: r.httpStatus } : {}),
+    };
+    if (r.processos.length > 0) processos.push(...r.processos);
+    if (!r.ok) erros.push({ tribunal: r.alias, httpStatus: r.httpStatus, erro: r.erro });
+  }
+
+  return {
+    httpCode: 200,
+    body: {
+      sucesso: processos.length > 0,
+      tipo: 'numero',
+      numeroBuscado: formatarNumeroCNJ(numeroLimpo),
+      origemRota,
+      tribunaisConsultados: alvos,
+      total_tribunais_consultados: alvos.length,
+      total_disponivel: TRIBUNAIS.length,
+      total_encontrado: processos.length,
+      processos,
+      erros,
+      aviso:
+        processos.length === 0
+          ? erros.length > 0
+            ? erros[0].erro
+            : `Nenhum processo público encontrado em ${alvos.map((a) => a.toUpperCase()).join(', ')}. Processos em segredo de justiça ou muito recentes podem não constar no DataJud.`
+          : null,
+      resultadosPorTribunal,
+    },
+  };
+}
+
+// Health check padrão (mantido em / para compatibilidade com o Render)
+app.get('/', (req, res) => {
+  res.json({
+    status: 'Servidor JusSmart ativo!',
+    versao: '2.0.0',
+    total_tribunais: TRIBUNAIS.length,
+    app_web: '/app',
+    usando_chave_env: Boolean(process.env.DATAJUD_API_KEY),
+  });
 });
 
-app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
+app.get('/health', (req, res) => {
+  res.json({ ok: true, total_tribunais: TRIBUNAIS.length });
 });
+
+app.get('/tribunais', (req, res) => {
+  res.json({
+    total: TRIBUNAIS.length,
+    superiores: TRIBUNAIS_SUPERIORES,
+    federais: TRIBUNAIS_FEDERAIS,
+    estaduais: TRIBUNAIS_ESTADUAIS,
+    trabalho: TRIBUNAIS_TRABALHO,
+    eleitorais: TRIBUNAIS_ELEITORAIS,
+    militares: TRIBUNAIS_MILITARES,
+  });
+});
+
+// Serve apenas os arquivos públicos do PWA (nunca expõe server.js nem package.json)
+app.get('/app', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+app.get('/manifest.json', (req, res) => {
+  res.sendFile(path.join(__dirname, 'manifest.json'));
+});
+
+// Endpoint novo usado pelo index.html (formato normalizado)
+app.post('/api/buscar', async (req, res) => {
+  try {
+    const { httpCode, body } = await processarConsulta(req.body);
+    return res.status(httpCode).json(body);
+  } catch (err) {
+    return res.status(500).json({ erro: 'Erro interno ao processar a consulta.' });
+  }
+});
+
+// Endpoint legado mantido compatível com o app Flutter (mapa por tribunal + _meta)
+app.post('/consultar', async (req, res) => {
+  try {
+    const { httpCode, body } = await processarConsulta(req.body);
+    if (httpCode !== 200) {
+      return res.status(httpCode).json(body);
+    }
+    return res.json({
+      ...body.resultadosPorTribunal,
+      _meta: {
+        sucesso: body.sucesso,
+        lgpdRestrito: Boolean(body.lgpdRestrito),
+        aviso: body.aviso,
+        tribunaisConsultados: body.tribunaisConsultados || [],
+        total_tribunais_consultados: body.total_tribunais_consultados || 0,
+        total_disponivel: TRIBUNAIS.length,
+        total_encontrado: body.total_encontrado || 0,
+        erros: body.erros || [],
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ erro: 'Erro interno ao processar a consulta.' });
+  }
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`JusSmart API v2.0.0 rodando na porta ${PORT} (${TRIBUNAIS.length} tribunais mapeados)`);
+  });
+}
+
+module.exports = {
+  app,
+  TRIBUNAIS,
+  extrairApenasDigitos,
+  formatarNumeroCNJ,
+  identificarTribunalPorCNJ,
+  normalizarProcesso,
+  detectarBaixa,
+};
