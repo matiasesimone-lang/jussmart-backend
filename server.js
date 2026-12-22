@@ -223,7 +223,7 @@ async function consultarTribunal(alias, numeroLimpo) {
         Authorization: AUTH_HEADER,
         'Content-Type': 'application/json',
       },
-      timeout: 60000,
+      timeout: 120000,
     });
 
     const hits = response.data?.hits?.hits || [];

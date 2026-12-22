@@ -122,7 +122,7 @@
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
     <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #1e50ff, #06b6d4); width: 100%;">Pesquisar no DataJud/CNJ</button>
-    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando, pode demorar até cerca de 60 segundos — não feche esta tela.</span></div>
+    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando, pode demorar até cerca de 2 minutos — não feche esta tela.</span></div>
 
     <div id="areaResultadosBusca" style="margin-top: 16px;"></div>
   </div>
@@ -482,6 +482,26 @@
   function renderizarCardAtalho(valor, mensagem) {
     const area = document.getElementById('areaResultadosBusca');
     const encoded = encodeURIComponent(valor);
+    const siglaTribunal = detectarSiglaTribunal(valor, '');
+    const linksPortais = {
+      TJBA: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
+      TJPE: 'https://pje.tjpe.jus.br/1g/ConsultaPublica/listView.seam',
+      TJSP: 'https://esaj.tjsp.jus.br/cpopg/open.do',
+      TJRJ: 'https://www3.tjrj.jus.br/consultaprocessual/',
+      TJMG: 'https://www4.tjmg.jus.br/juridico/sf/proc_resultado.jsp',
+      TJDFT: 'https://pje.tjdft.jus.br/pje/ConsultaPublica/listView.seam',
+      TJCE: 'https://esaj.tjce.jus.br/cpopg/open.do',
+      TRF1: 'https://pje1g.trf1.jus.br/consultapublica/ConsultaPublica/listView.seam',
+      TRF2: 'https://eproc.trf2.jus.br/',
+      TRF3: 'https://pje1g.trf3.jus.br/pje/ConsultaPublica/listView.seam',
+      TRF4: 'https://www.trf4.jus.br/',
+      TRF5: 'https://pje.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam',
+      TRF6: 'https://pje1g.trf6.jus.br/consultapublica/ConsultaPublica/listView.seam',
+    };
+    const linkPortal = linksPortais[siglaTribunal];
+    const botaoPortal = linkPortal
+      ? `<a href="${linkPortal}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 PJe ${escapeHtml(siglaTribunal)}</a>`
+      : '';
     const nota =
       mensagem ||
       'A API pública do CNJ restringe consultas diretas por CPF/Nome devido à LGPD (Portaria nº 160/2020). Use os atalhos abaixo para consultar em 1 toque:';
@@ -497,7 +517,7 @@
         <div class="card-mov">📌 ${escapeHtml(nota)}</div>
         <div class="card-actions">
           <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(valor)}">📋 Copiar Termo</button>
-          <a href="https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 PJe TJBA</a>
+          ${botaoPortal}
           <a href="https://www.jusbrasil.com.br/busca?q=${encoded}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Jusbrasil</a>
         </div>
       </div>
@@ -533,7 +553,7 @@
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 75000);
+      const timeoutId = setTimeout(() => controller.abort(), 150000);
 
       const resp = await fetch(URL_BACKEND, {
         method: 'POST',
