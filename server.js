@@ -572,6 +572,7 @@ async function chamarVigilant(metodo, caminho, corpo) {
 function erroVigilant(resp) {
   if (resp.status === 401) return 'Chave do Vigilant recusada. Confira a variável VIGILANT_API_KEY no Render.';
   if (resp.status === 402) return 'Créditos do Vigilant acabaram. Recarregue na conta Vigilant ou use as consultas oficiais abaixo.';
+  if (resp.status === 403) return 'Falta preencher a identificação da conta Vigilant antes da primeira consulta: abra vigilant.trackjud.com.br, toque em “Preencher agora” (ou Configurações → Identificação), complete os dados e tente de novo. A chave já está certa.';
   if (resp.status === 422) return 'Documento inválido para a fonte de consulta.';
   if (resp.status === 400) return 'Tribunal não aceito pela fonte de consulta. Confira VIGILANT_COURTS no Render.';
   return `A fonte de consulta por CPF respondeu erro ${resp.status}. Tente de novo ou use as consultas oficiais abaixo.`;
