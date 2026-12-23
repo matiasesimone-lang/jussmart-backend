@@ -465,18 +465,22 @@
       input.inputMode = 'numeric';
       input.placeholder = 'Ex: 0000001-11.2099.8.05.0001';
     } else if (tipo === 'cpf') {
-      label.textContent = 'Digite o CPF ou CNPJ para atalho direto';
-      hint.textContent = 'Por causa da LGPD, a API pública do DataJud não pesquisa por CPF/CNPJ — abriremos atalhos diretos.';
+      label.textContent = 'Digite o CPF ou CNPJ para consultar nos portais oficiais';
+      hint.textContent = 'Por causa da LGPD, nenhuma API pública gratuita pesquisa por CPF/CNPJ. Use os botões oficiais abaixo: copie o termo e cole na consulta do tribunal ou do Jus.br (login gov.br).';
       input.inputMode = 'numeric';
       input.placeholder = 'Ex: 000.000.000-00';
     } else {
-      label.textContent = 'Digite o Nome Completo para atalho direto';
-      hint.textContent = 'Por causa da LGPD, a API pública do DataJud não pesquisa por nome — abriremos atalhos diretos.';
+      label.textContent = 'Digite o Nome Completo da parte';
+      hint.textContent = 'Busca gratuita no Diário de Justiça Eletrônico Nacional (DJEN), últimos 2 anos. Só aparecem processos com publicação nesse período e pode haver homônimos — confira tribunal e órgão.';
       input.inputMode = 'text';
       input.placeholder = 'Ex: Maria das Dores Silva';
     }
     input.value = '';
     document.getElementById('areaResultadosBusca').innerHTML = '';
+    document.getElementById('btnExecutarBusca').textContent =
+      tipo === 'nome' ? 'Pesquisar por nome no DJEN (grátis)' :
+      tipo === 'cpf' ? 'Mostrar consultas oficiais por CPF/CNPJ' :
+      'Pesquisar no DataJud/CNJ';
   }
 
   function renderizarCardAtalho(valor, mensagem) {
@@ -504,7 +508,7 @@
       : '';
     const nota =
       mensagem ||
-      'A API pública do CNJ restringe consultas diretas por CPF/Nome devido à LGPD (Portaria nº 160/2020). Use os atalhos abaixo para consultar em 1 toque:';
+      'A API pública do CNJ restringe consultas diretas por CPF devido à LGPD (Portaria nº 160/2020). Copie o termo e cole numa das consultas oficiais abaixo:';
 
     area.innerHTML = `
       <div class="card">
@@ -518,10 +522,183 @@
         <div class="card-actions">
           <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(valor)}">📋 Copiar Termo</button>
           ${botaoPortal}
+          <a href="https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 TJBA</a>
+          <a href="https://pje1g.trf1.jus.br/consultapublica/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 TRF1</a>
+          <a href="https://www.jus.br" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Jus.br (gov.br)</a>
           <a href="https://www.jusbrasil.com.br/busca?q=${encoded}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Jusbrasil</a>
         </div>
       </div>
     `;
+  }
+
+
+  // ---- Busca por nome no DJEN (Diário de Justiça Eletrônico Nacional) ----
+  // API pública do CNJ, sem chave, chamada direto do navegador do usuário
+  // (IP fora do Brasil recebe 403; por isso não passa pelo servidor).
+  const DJEN_URL = 'https://comunicaapi.pje.jus.br/api/v1/comunicacao';
+  let ultimaChamadaDjen = 0;
+
+  function dataIso(d) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function formatarDataBr(iso) {
+    const partes = String(iso || '').slice(0, 10).split('-');
+    return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : 'sem data';
+  }
+
+  function textoSemHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(html || '');
+    return (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function chamarDjen(params) {
+    // Limite publicado: ~20 requisições/minuto por IP. Espaça as chamadas.
+    const espera = ultimaChamadaDjen + 3200 - Date.now();
+    if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+    ultimaChamadaDjen = Date.now();
+    const resp = await fetch(`${DJEN_URL}?${new URLSearchParams(params).toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (resp.status === 429) throw new Error('DJEN_LIMIT');
+    if (!resp.ok) throw new Error(`DJEN_${resp.status}`);
+    const dados = await resp.json();
+    return Array.isArray(dados.items) ? dados.items : [];
+  }
+
+  async function buscarNumeroDataJud(valor) {
+    const limite = Date.now() + 6 * 60 * 1000;
+    while (true) {
+      const resp = await fetch(URL_BACKEND, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tipo: 'numero', termo: valor }),
+      });
+      const dados = await resp.json();
+      if (!dados.consultando) return { resp, dados };
+      if (Date.now() > limite) {
+        return { resp, dados: { sucesso: false, processos: [], aviso: 'O DataJud não respondeu em 6 minutos. Tente de novo mais tarde ou use os atalhos:' } };
+      }
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+
+  async function executarBuscaNome(nome) {
+    const area = document.getElementById('areaResultadosBusca');
+    const loading = document.getElementById('loadingMsg');
+    const btn = document.getElementById('btnExecutarBusca');
+    if (nome.split(/\s+/).filter(Boolean).length < 2) {
+      mostrarToast('Digite nome e sobrenome para evitar homônimos.');
+      return;
+    }
+    loading.style.display = 'block';
+    loading.innerHTML = '⏳ Pesquisando publicações no DJEN (últimos 2 anos)...<br><span style="color:#94a3b8;font-size:0.74rem;">A consulta sai do seu celular, direto no Diário de Justiça. Não feche esta tela.</span>';
+    btn.disabled = true;
+    area.innerHTML = '';
+
+    try {
+      // Últimos 2 anos em 4 blocos de 6 meses, 1 página de 100 por bloco.
+      const hoje = new Date();
+      const itens = [];
+      for (let bloco = 0; bloco < 4; bloco++) {
+        const fim = new Date(hoje.getFullYear(), hoje.getMonth() - bloco * 6, hoje.getDate());
+        const inicio = new Date(fim.getFullYear(), fim.getMonth() - 6, fim.getDate() + 1);
+        const pagina = await chamarDjen({
+          nomeParte: nome,
+          dataDisponibilizacaoInicio: dataIso(inicio),
+          dataDisponibilizacaoFim: dataIso(fim),
+          pagina: '1',
+          itensPorPagina: '100',
+        });
+        itens.push(...pagina);
+        if (itens.length >= 200) break;
+      }
+
+      // Um card por processo: fica a publicação mais recente de cada número.
+      const porNumero = new Map();
+      itens
+        .filter((it) => String(it.numero_processo || '').replace(/\D/g, '').length === 20)
+        .sort((a, b) => String(b.data_disponibilizacao || '').localeCompare(String(a.data_disponibilizacao || '')))
+        .forEach((it) => {
+          const digitos = String(it.numero_processo).replace(/\D/g, '');
+          if (!porNumero.has(digitos)) porNumero.set(digitos, it);
+        });
+      const processos = [...porNumero.values()].slice(0, 20);
+
+      loading.style.display = 'none';
+      btn.disabled = false;
+
+      if (processos.length === 0) {
+        renderizarCardAtalho(nome, 'Nenhuma publicação no DJEN nos últimos 2 anos para esse nome. O processo pode não ter tido publicação nesse período, ou estar em segredo de justiça. Tente as consultas oficiais abaixo:');
+        return;
+      }
+
+      ultimosResultadosBusca = processos.map((it) => ({
+        numero: formatarCNJ(it.numero_processo),
+        tribunal: it.siglaTribunal || detectarSiglaTribunal(it.numero_processo, ''),
+        classe: it.nomeClasse || 'Processo (publicação DJEN)',
+        orgaoJulgador: it.nomeOrgao || 'Órgão não informado',
+        ultimaMovimentacao: { data: formatarDataBr(it.data_disponibilizacao), nome: `Publicação no DJEN: ${it.tipoComunicacao || 'comunicação'}` },
+        linkConsulta: it.link || '',
+        situacao: 'ATIVO',
+      }));
+
+      const aviso = `<div class="card-mov" style="margin-bottom:12px;">⚠️ Resultado das <b>publicações do DJEN dos últimos 2 anos</b>. Processo sem publicação nesse período não aparece, e nome comum traz <b>homônimos</b> — confira tribunal, órgão e classe antes de salvar.</div>`;
+      area.innerHTML = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">PROCESSOS ACHADOS PELO NOME (${processos.length})</h2>` + aviso + processos.map((it, idx) => {
+        const numero = formatarCNJ(it.numero_processo);
+        const trecho = textoSemHtml(it.texto).slice(0, 280);
+        return `
+          <div class="card">
+            <div class="card-top">
+              <span class="badge-tj">${escapeHtml(it.siglaTribunal || detectarSiglaTribunal(numero, ''))}</span>
+              <span class="badge-aviso">DJEN ${escapeHtml(formatarDataBr(it.data_disponibilizacao))}</span>
+            </div>
+            <div class="card-title">${escapeHtml(it.nomeClasse || 'Processo')}</div>
+            <div class="card-num">Nº: ${escapeHtml(numero)}</div>
+            <div class="card-detail">${escapeHtml(it.nomeOrgao || 'Órgão não informado')}</div>
+            <div class="card-mov">
+              📰 <b>Última publicação (${escapeHtml(formatarDataBr(it.data_disponibilizacao))}):</b> ${escapeHtml(it.tipoComunicacao || 'Comunicação')}${trecho ? ` — ${escapeHtml(trecho)}…` : ''}
+              <div id="mov-nome-${idx}" style="margin-top:6px;">📌 <b>Última movimentação:</b> consultando no DataJud…</div>
+            </div>
+            <div class="card-actions">
+              <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(numero)}">📋 Copiar</button>
+              <button class="btn-action btn-save-central" type="button" data-action="save-result" data-index="${idx}">➕ Salvar</button>
+              ${it.link ? `<a href="${escapeHtml(safeHttpUrl(it.link))}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Portal</a>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+
+      // Enriquece os 5 primeiros com a última movimentação do DataJud, um a um.
+      for (let idx = 0; idx < Math.min(5, processos.length); idx++) {
+        const alvo = document.getElementById(`mov-nome-${idx}`);
+        if (!alvo) break;
+        try {
+          const { dados } = await buscarNumeroDataJud(formatarCNJ(processos[idx].numero_processo));
+          const p = dados && dados.sucesso && dados.processos && dados.processos[0];
+          if (p) {
+            ultimosResultadosBusca[idx] = { ...ultimosResultadosBusca[idx], ...p };
+            alvo.innerHTML = `📌 <b>Última movimentação (${escapeHtml(p.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(p.ultimaMovimentacao?.nome || 'Sem registro')}<div style="margin-top:4px;">⏰ <b>Prazos:</b> ${escapeHtml(p.avisoPrazos || 'Confira no portal do tribunal.')}</div>`;
+          } else {
+            alvo.innerHTML = '📌 <b>Última movimentação:</b> DataJud não retornou agora; copie o número e pesquise na aba Nº Processo.';
+          }
+        } catch (_) {
+          alvo.innerHTML = '📌 <b>Última movimentação:</b> não deu para consultar o DataJud agora; copie o número e pesquise na aba Nº Processo.';
+        }
+      }
+      for (let idx = 5; idx < processos.length; idx++) {
+        const alvo = document.getElementById(`mov-nome-${idx}`);
+        if (alvo) alvo.innerHTML = '📌 <b>Última movimentação:</b> copie o número e pesquise na aba Nº Processo.';
+      }
+    } catch (err) {
+      loading.style.display = 'none';
+      btn.disabled = false;
+      const motivo = err && err.message === 'DJEN_LIMIT'
+        ? 'O DJEN limitou as consultas deste aparelho por um minuto. Espere um pouco e tente de novo, ou use as consultas oficiais:'
+        : 'Não foi possível consultar o DJEN deste aparelho agora (a busca por nome só funciona de internet no Brasil). Use as consultas oficiais abaixo:';
+      renderizarCardAtalho(nome, motivo);
+    }
   }
 
   async function executarBuscaExterna() {
@@ -535,9 +712,13 @@
       return;
     }
 
-    if (tipoBuscaExterna === 'cpf' || tipoBuscaExterna === 'nome') {
+    if (tipoBuscaExterna === 'cpf') {
       ultimosResultadosBusca = [];
       renderizarCardAtalho(valor);
+      return;
+    }
+    if (tipoBuscaExterna === 'nome') {
+      await executarBuscaNome(valor);
       return;
     }
 
@@ -552,24 +733,7 @@
     area.innerHTML = '';
 
     try {
-      // Consulta assíncrona: pergunta de novo a cada 5s por até 6 minutos.
-      let resp = null;
-      let dados = null;
-      const limite = Date.now() + 6 * 60 * 1000;
-      while (true) {
-        resp = await fetch(URL_BACKEND, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tipo: 'numero', termo: valor }),
-        });
-        dados = await resp.json();
-        if (!dados.consultando) break;
-        if (Date.now() > limite) {
-          dados = { sucesso: false, processos: [], aviso: 'O DataJud não respondeu em 6 minutos. Tente de novo mais tarde ou use os atalhos:' };
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 5000));
-      }
+      const { resp, dados } = await buscarNumeroDataJud(valor);
       loading.style.display = 'none';
       btn.disabled = false;
 
