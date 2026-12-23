@@ -772,7 +772,10 @@
       btn.disabled = false;
       if (dados.ativacaoPendente || !dados.sucesso || !dados.processos?.length) {
         ultimosResultadosBusca = [];
-        area.innerHTML = `<div class="card"><div class="card-mov">📌 ${escapeHtml(dados.aviso || dados.erro || 'Nenhum processo encontrado para esse documento nos tribunais consultados.')}</div></div>` + htmlConsultasOficiais(valor);
+        const msgCpf = dados.consultando
+          ? 'A consulta por CPF ainda está rodando na fonte e não terminou. Espere um pouco e pesquise de novo — não é resultado vazio.'
+          : (dados.aviso || dados.erro || 'Nenhum processo encontrado para esse documento nos tribunais consultados.');
+        area.innerHTML = `<div class="card"><div class="card-mov">📌 ${escapeHtml(msgCpf)}</div></div>` + htmlConsultasOficiais(valor);
         return;
       }
       ultimosResultadosBusca = dados.processos;

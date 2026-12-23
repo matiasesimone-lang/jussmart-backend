@@ -127,6 +127,14 @@ async function run() {
     const normCpf = normalizarConsultaVigilant({ data: { status: 'done', courts: [{ court: 'TJBA', status: 'done', processes: [{ numero_processo_unico: '0000001-11.2099.8.05.0001', classe: 'Procedimento Comum', situacao: 'Em andamento', distribuido_em: '15/01/2024', movimentos: [{ data_movimento: '01/03/2024', descricao: 'Juntada' }] }] }] } });
     assert.strictEqual(normCpf.total_encontrado, 1);
     assert.strictEqual(normCpf.processos[0].ultimaMovimentacao.nome, 'Juntada');
+    // Regressão: 202 de criação não tem status, tem source processing + queued
+    const norm202 = normalizarConsultaVigilant({ data: { consult_id: '550e8400-e29b-41d4-a716-446655440000', source: 'processing', courts: [{ court: 'TJBA', status: 'queued', system: 'pje' }, { court: 'TRF1', status: 'queued', system: 'pje' }] } });
+    assert.strictEqual(norm202.consultando, true);
+    assert.strictEqual(norm202.consultId, '550e8400-e29b-41d4-a716-446655440000');
+    assert.strictEqual(norm202.aviso, null);
+    const normFalha = normalizarConsultaVigilant({ data: { status: 'done', courts: [{ court: 'TJBA', status: 'exhausted', processes: [] }] } });
+    assert.strictEqual(normFalha.consultando, false);
+    assert.ok(/não conseguiu consultar TJBA/.test(normFalha.aviso));
     delete process.env.VIGILANT_API_KEY;
     const cpfSemChave = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '529.982.247-25' });
     assert.strictEqual(cpfSemChave.status, 200);

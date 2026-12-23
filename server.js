@@ -528,18 +528,34 @@ function normalizarConsultaVigilant(dados) {
     lista.forEach((proc) => processos.push(normalizarProcessoVigilant(proc, t.court)));
     return { tribunal: t.court, status: t.status || null, total: lista.length };
   });
+  // A resposta 202 de criação NÃO traz campo status: traz
+  // source:'processing' e tribunais 'queued' (OpenAPI do Vigilant).
+  // Sem tratar isso, a tela lia o vazio inicial como "nenhum processo".
+  const emAndamento = ['queued', 'processing', 'running', 'pending'];
+  const consultando = consulta.source === 'processing' ||
+    (consulta.status && consulta.status !== 'done') ||
+    tribunais.some((t) => emAndamento.includes(t.status) || t.source === 'processing');
+  const falhos = resumoTribunais.filter(
+    (t) => t.status && !['done', 'completed', ...emAndamento].includes(t.status)
+  );
+  let aviso = null;
+  if (!consultando && processos.length === 0) {
+    aviso = falhos.length
+      ? `A fonte não conseguiu consultar ${falhos.map((t) => t.tribunal).join(', ')} agora (tribunal indisponível ou erro na coleta). Tente de novo mais tarde ou use as consultas oficiais abaixo.`
+      : 'Nenhum processo público encontrado para esse documento nos tribunais consultados. Processo em segredo de justiça ou em tribunal não consultado não aparece.';
+  } else if (!consultando && falhos.length) {
+    aviso = `Resultado parcial: ${falhos.map((t) => t.tribunal).join(', ')} não respondeu nesta consulta.`;
+  }
   return {
     sucesso: processos.length > 0,
-    consultando: consulta.status && consulta.status !== 'done',
+    consultando: Boolean(consultando),
     consultId: consulta.consult_id || consulta.id || null,
-    status: consulta.status || null,
-    parcial: Boolean(consulta.partial),
+    status: consulta.status || (consultando ? 'processing' : null),
+    parcial: Boolean(consulta.partial) || falhos.length > 0,
     total_encontrado: processos.length,
     processos,
     tribunais: resumoTribunais,
-    aviso: processos.length === 0 && consulta.status === 'done'
-      ? 'Nenhum processo público encontrado para esse documento nos tribunais consultados. Processo em segredo de justiça ou em tribunal não consultado não aparece.'
-      : null,
+    aviso,
   };
 }
 
@@ -609,7 +625,11 @@ async function processarConsultaCpf(reqBody) {
     return { httpCode: 200, body: { sucesso: false, processos: [], aviso: erroVigilant(resp) } };
   }
   const body = normalizarConsultaVigilant(resp.data);
-  if (!body.consultando) cacheCpf.set(chaveCache, { quando: Date.now(), body });
+  // Nunca cachear vazio/parcial: tribunal indisponível não pode virar
+  // "nenhum processo" guardado por 6 horas.
+  if (!body.consultando && body.total_encontrado > 0 && !body.parcial) {
+    cacheCpf.set(chaveCache, { quando: Date.now(), body });
+  }
   return { httpCode: resp.status === 202 ? 202 : 200, body };
 }
 
