@@ -562,6 +562,10 @@ function normalizarConsultaVigilant(dados) {
 // Cache (hash do documento, nunca o documento em claro) + limite por IP:
 // cada busca consome créditos da conta do dono; não deixar drenarem.
 const cacheCpf = new Map();
+// Consulta em andamento por hash do documento: pesquisar de novo o mesmo
+// documento retoma a mesma consulta (GET), sem criar outra nem gastar crédito.
+const emAndamentoCpf = new Map();
+const EM_ANDAMENTO_TTL_MS = 30 * 60 * 1000;
 const acessosCpf = new Map();
 function limitarCpf(req) {
   const ip = req.ip || req.socket?.remoteAddress || 'desconhecido';
@@ -594,6 +598,13 @@ function erroVigilant(resp) {
   return `A fonte de consulta por CPF respondeu erro ${resp.status}. Tente de novo ou use as consultas oficiais abaixo.`;
 }
 
+
+async function conferirConsultaCpf(consultId) {
+  const resp = await chamarVigilant('GET', `/consults/${encodeURIComponent(consultId)}`);
+  if (resp.status !== 200) return { erro: erroVigilant(resp) };
+  return { body: normalizarConsultaVigilant(resp.data) };
+}
+
 async function processarConsultaCpf(reqBody) {
   const documento = extrairApenasDigitos(reqBody?.documento ?? reqBody?.termo ?? reqBody?.cpf ?? '');
   if (![11, 14].includes(documento.length) || !validarDocumento(documento)) {
@@ -620,11 +631,33 @@ async function processarConsultaCpf(reqBody) {
   if (cached && Date.now() - cached.quando < CACHE_TTL_MS) {
     return { httpCode: 200, body: { ...cached.body, cache: true } };
   }
+  // Retomada: já existe consulta rodando para este documento? Confere a
+  // mesma (GET não gasta crédito) em vez de criar outra.
+  const andamento = emAndamentoCpf.get(chaveCache);
+  if (andamento && Date.now() - andamento.quando < EM_ANDAMENTO_TTL_MS) {
+    const conf = await conferirConsultaCpf(andamento.consultId);
+    if (conf.body) {
+      const body = { ...conf.body, retomada: true };
+      if (!body.consultando) {
+        emAndamentoCpf.delete(chaveCache);
+        if (body.total_encontrado > 0 && !body.parcial) {
+          cacheCpf.set(chaveCache, { quando: Date.now(), body });
+        }
+      }
+      return { httpCode: body.consultando ? 202 : 200, body };
+    }
+    // Não deu para conferir: não criar outra (gastaria crédito à toa).
+    return { httpCode: 202, body: { sucesso: false, consultando: true, retomada: true, consultId: andamento.consultId, processos: [], aviso: 'A consulta anterior deste documento ainda está rodando na fonte. Aguarde e pesquise de novo — retomar não gasta crédito novo.' } };
+  }
+  if (andamento) emAndamentoCpf.delete(chaveCache);
   const resp = await chamarVigilant('POST', '/consults', { document: documento, courts: tribunais });
   if (resp.status !== 200 && resp.status !== 202) {
     return { httpCode: 200, body: { sucesso: false, processos: [], aviso: erroVigilant(resp) } };
   }
   const body = normalizarConsultaVigilant(resp.data);
+  if (body.consultando && body.consultId) {
+    emAndamentoCpf.set(chaveCache, { consultId: body.consultId, quando: Date.now() });
+  }
   // Nunca cachear vazio/parcial: tribunal indisponível não pode virar
   // "nenhum processo" guardado por 6 horas.
   if (!body.consultando && body.total_encontrado > 0 && !body.parcial) {
@@ -704,9 +737,12 @@ app.get('/api/cpf', async (req, res) => {
     if (!String(process.env.VIGILANT_API_KEY || '').trim()) {
       return res.json({ sucesso: false, ativacaoPendente: true, processos: [], aviso: 'Busca por CPF ainda não ativada (falta VIGILANT_API_KEY no Render).' });
     }
-    const resp = await chamarVigilant('GET', `/consults/${encodeURIComponent(id)}`);
-    if (resp.status !== 200) return res.json({ sucesso: false, processos: [], aviso: erroVigilant(resp) });
-    return res.json(normalizarConsultaVigilant(resp.data));
+    const conf = await conferirConsultaCpf(id);
+    if (!conf.body) return res.json({ sucesso: false, processos: [], aviso: conf.erro });
+    if (!conf.body.consultando) {
+      for (const [k, v] of emAndamentoCpf) if (v.consultId === id) emAndamentoCpf.delete(k);
+    }
+    return res.json(conf.body);
   } catch (err) {
     return res.json({ sucesso: false, processos: [], aviso: 'Não foi possível conferir a consulta por CPF agora.' });
   }
@@ -754,4 +790,6 @@ module.exports = {
   validarDocumento,
   normalizarProcessoVigilant,
   normalizarConsultaVigilant,
+  processarConsultaCpf,
+  emAndamentoCpf,
 };

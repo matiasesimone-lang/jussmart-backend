@@ -762,18 +762,27 @@
         body: JSON.stringify({ documento: digitos }),
       });
       let dados = await resp.json();
-      const limite = Date.now() + 4 * 60 * 1000;
+      // Coleta nos tribunais pode demorar: espera até 10 minutos, mostrando
+      // o progresso. Se fechar e pesquisar de novo o mesmo documento, o
+      // servidor retoma a mesma consulta sem gastar crédito novo.
+      const inicioEspera = Date.now();
+      const limite = inicioEspera + 10 * 60 * 1000;
       while (dados.consultando && dados.consultId && Date.now() < limite) {
+        const seg = Math.round((Date.now() - inicioEspera) / 1000);
+        const trib = (dados.tribunais || []).map((t) => `${t.tribunal}: ${t.status === 'done' || t.status === 'completed' ? 'pronto' : 'coletando'}`).join(' • ');
+        loading.innerHTML = `⏳ Coletando nos tribunais... ${Math.floor(seg / 60)}min${String(seg % 60).padStart(2, '0')}s<br><span style="color:#94a3b8;font-size:0.74rem;">${escapeHtml(trib || 'TJBA e TRF1')} — pode levar alguns minutos. Não feche esta tela; se fechar, pesquisar de novo retoma sem gastar crédito.</span>`;
         await new Promise((r) => setTimeout(r, 5000));
-        resp = await fetch(`${URL_CPF}?consult_id=${encodeURIComponent(dados.consultId)}`);
-        dados = await resp.json();
+        try {
+          resp = await fetch(`${URL_CPF}?consult_id=${encodeURIComponent(dados.consultId)}`);
+          dados = await resp.json();
+        } catch (_) { /* falha passageira: continua tentando */ }
       }
       loading.style.display = 'none';
       btn.disabled = false;
       if (dados.ativacaoPendente || !dados.sucesso || !dados.processos?.length) {
         ultimosResultadosBusca = [];
         const msgCpf = dados.consultando
-          ? 'A consulta por CPF ainda está rodando na fonte e não terminou. Espere um pouco e pesquise de novo — não é resultado vazio.'
+          ? 'A consulta por CPF ainda está rodando na fonte e não terminou. Pesquise de novo daqui a pouco: retoma a mesma consulta, sem gastar crédito novo — não é resultado vazio.'
           : (dados.aviso || dados.erro || 'Nenhum processo encontrado para esse documento nos tribunais consultados.');
         area.innerHTML = `<div class="card"><div class="card-mov">📌 ${escapeHtml(msgCpf)}</div></div>` + htmlConsultasOficiais(valor);
         return;
