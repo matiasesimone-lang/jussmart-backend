@@ -94,6 +94,7 @@
       <button class="btn-add-main" id="btnAbrirModal" type="button">➕ Cadastrar Processo</button>
       <button class="btn-reset-main" id="btnReporPadrao" type="button">↺ Repor Dados</button>
     </div>
+    <button id="btnLimparExemplos" type="button" style="background:none;border:none;color:#94a3b8;font-size:0.8rem;text-decoration:underline;padding:2px 0 8px;cursor:pointer;">Limpar exemplos</button>
 
     <div class="search-box">
       <input type="search" id="filterInput" placeholder="🔍 Filtrar lista por nº, assunto ou vara...">
@@ -428,6 +429,24 @@
       return { ...p, situacao: p.situacao === 'ATIVO' ? 'INATIVO' : 'ATIVO' };
     });
     guardarProcessosLocais(lista);
+  }
+
+  function ehProcessoExemplo(p) {
+    const numero = String((p && p.numero) || '');
+    const assunto = String((p && p.assunto) || '');
+    return /\.2099\./.test(numero) || /processo de exemplo/i.test(assunto);
+  }
+
+  function limparExemplos() {
+    const lista = obterProcessosLocais();
+    const reais = lista.filter((p) => !ehProcessoExemplo(p));
+    if (reais.length === lista.length) {
+      mostrarToast('Nenhum exemplo para limpar.');
+      return;
+    }
+    if (!confirm('Remover os processos de exemplo? Os processos cadastrados serão mantidos.')) return;
+    guardarProcessosLocais(reais);
+    mostrarToast('Exemplos removidos. Só ficaram os cadastrados.');
   }
 
   function reporProcessosPadrao() {
@@ -867,6 +886,7 @@
   document.getElementById('btnCancelarModal').addEventListener('click', fecharModal);
   document.getElementById('btnSalvarModal').addEventListener('click', salvarNovoProcesso);
   document.getElementById('btnReporPadrao').addEventListener('click', reporProcessosPadrao);
+  document.getElementById('btnLimparExemplos').addEventListener('click', limparExemplos);
   document.getElementById('btnExecutarBusca').addEventListener('click', executarBuscaExterna);
   document.getElementById('filterInput').addEventListener('input', renderizarCentralLocal);
   document.getElementById('listaProcessosLocais').addEventListener('click', tratarCliqueAcao);
