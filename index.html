@@ -471,7 +471,7 @@
       input.placeholder = 'Ex: 000.000.000-00';
     } else {
       label.textContent = 'Digite o Nome Completo da parte';
-      hint.textContent = 'Busca gratuita no Diário de Justiça Eletrônico Nacional (DJEN), últimos 2 anos. Só aparecem processos com publicação nesse período e pode haver homônimos — confira tribunal e órgão.';
+      hint.textContent = 'Busca nacional gratuita no Diário de Justiça Eletrônico Nacional (DJEN), de todos os tribunais, começando pelas publicações mais recentes e voltando até 3 anos. Só aparecem processos com publicação nesse período e pode haver homônimos — confira tribunal e órgão.';
       input.inputMode = 'text';
       input.placeholder = 'Ex: Maria das Dores Silva';
     }
@@ -594,48 +594,67 @@
       return;
     }
     loading.style.display = 'block';
-    loading.innerHTML = '⏳ Pesquisando publicações no DJEN (últimos 2 anos)...<br><span style="color:#94a3b8;font-size:0.74rem;">A consulta sai do seu celular, direto no Diário de Justiça. Não feche esta tela.</span>';
     btn.disabled = true;
     area.innerHTML = '';
+    const progresso = (txt) => {
+      loading.innerHTML = `⏳ ${escapeHtml(txt)}<br><span style="color:#94a3b8;font-size:0.74rem;">Busca nacional no DJEN, do mais recente para o mais antigo, direto do seu celular. Não feche esta tela.</span>`;
+    };
+    progresso('Pesquisando publicações recentes em todos os tribunais...');
 
     try {
-      // Últimos 2 anos em 4 blocos de 6 meses, 1 página de 100 por bloco.
+      // Nacional (sem filtro de tribunal), começando pelo mais recente e
+      // expandindo: 30 dias, 3 meses, 6 meses, 1, 2 e 3 anos.
+      // Até 3 páginas de 100 por período, respeitando o limite do DJEN.
       const hoje = new Date();
+      const marcos = [30, 90, 180, 365, 730, 1095];
+      const rotulos = ['últimos 30 dias', 'últimos 3 meses', 'últimos 6 meses', 'último ano', 'últimos 2 anos', 'últimos 3 anos'];
       const itens = [];
-      for (let bloco = 0; bloco < 4; bloco++) {
-        const fim = new Date(hoje.getFullYear(), hoje.getMonth() - bloco * 6, hoje.getDate());
-        const inicio = new Date(fim.getFullYear(), fim.getMonth() - 6, fim.getDate() + 1);
-        const pagina = await chamarDjen({
-          nomeParte: nome,
-          dataDisponibilizacaoInicio: dataIso(inicio),
-          dataDisponibilizacaoFim: dataIso(fim),
-          pagina: '1',
-          itensPorPagina: '100',
-        });
-        itens.push(...pagina);
-        if (itens.length >= 200) break;
+      let requisicoes = 0;
+      let periodoCoberto = rotulos[0];
+      for (let b = 0; b < marcos.length; b++) {
+        const fim = new Date(hoje); fim.setDate(fim.getDate() - (b === 0 ? 0 : marcos[b - 1] + 1));
+        const inicio = new Date(hoje); inicio.setDate(inicio.getDate() - marcos[b]);
+        periodoCoberto = rotulos[b];
+        for (let pagina = 1; pagina <= 3; pagina++) {
+          progresso(`Pesquisando ${rotulos[b]} em todos os tribunais (página ${pagina})... ${itens.length} publicações achadas até agora.`);
+          const lote = await chamarDjen({
+            nomeParte: nome,
+            dataDisponibilizacaoInicio: dataIso(inicio),
+            dataDisponibilizacaoFim: dataIso(fim),
+            pagina: String(pagina),
+            itensPorPagina: '100',
+          });
+          requisicoes++;
+          itens.push(...lote);
+          if (lote.length < 100) break;
+        }
+        const unicos = new Set(itens.map((it) => String(it.numero_processo || '').replace(/\D/g, '')).filter((d) => d.length === 20));
+        if (unicos.size >= 30 || requisicoes >= 14) break;
       }
 
-      // Um card por processo: fica a publicação mais recente de cada número.
+      // Agrupa por processo: publicação mais recente + quantas publicações.
       const porNumero = new Map();
       itens
         .filter((it) => String(it.numero_processo || '').replace(/\D/g, '').length === 20)
         .sort((a, b) => String(b.data_disponibilizacao || '').localeCompare(String(a.data_disponibilizacao || '')))
         .forEach((it) => {
           const digitos = String(it.numero_processo).replace(/\D/g, '');
-          if (!porNumero.has(digitos)) porNumero.set(digitos, it);
+          if (!porNumero.has(digitos)) porNumero.set(digitos, { item: it, publicacoes: 0 });
+          porNumero.get(digitos).publicacoes++;
         });
-      const processos = [...porNumero.values()].slice(0, 20);
+      const grupos = [...porNumero.values()];
+      const processos = grupos.slice(0, 30);
+      const tribunais = [...new Set(grupos.map((g) => g.item.siglaTribunal || detectarSiglaTribunal(g.item.numero_processo, '')).filter(Boolean))].sort();
 
       loading.style.display = 'none';
       btn.disabled = false;
 
       if (processos.length === 0) {
-        renderizarCardAtalho(nome, 'Nenhuma publicação no DJEN nos últimos 2 anos para esse nome. O processo pode não ter tido publicação nesse período, ou estar em segredo de justiça. Tente as consultas oficiais abaixo:');
+        renderizarCardAtalho(nome, `Nenhuma publicação no DJEN nos ${periodoCoberto} para esse nome, em nenhum tribunal. O processo pode não ter tido publicação nesse período, ou estar em segredo de justiça. Tente as consultas oficiais abaixo:`);
         return;
       }
 
-      ultimosResultadosBusca = processos.map((it) => ({
+      ultimosResultadosBusca = processos.map(({ item: it }) => ({
         numero: formatarCNJ(it.numero_processo),
         tribunal: it.siglaTribunal || detectarSiglaTribunal(it.numero_processo, ''),
         classe: it.nomeClasse || 'Processo (publicação DJEN)',
@@ -645,8 +664,8 @@
         situacao: 'ATIVO',
       }));
 
-      const aviso = `<div class="card-mov" style="margin-bottom:12px;">⚠️ Resultado das <b>publicações do DJEN dos últimos 2 anos</b>. Processo sem publicação nesse período não aparece, e nome comum traz <b>homônimos</b> — confira tribunal, órgão e classe antes de salvar.</div>`;
-      area.innerHTML = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">PROCESSOS ACHADOS PELO NOME (${processos.length})</h2>` + aviso + processos.map((it, idx) => {
+      const resumo = `<div class="card-mov" style="margin-bottom:12px;">🔎 <b>${grupos.length} processo(s)</b> em <b>${tribunais.length} tribunal(is)</b> (${escapeHtml(tribunais.join(', '))}), a partir de ${itens.length} publicações dos ${escapeHtml(periodoCoberto)}, do mais recente para o mais antigo.${grupos.length > processos.length ? ` Mostrando os ${processos.length} mais recentes.` : ''}<br>⚠️ Processo sem publicação nesse período não aparece, e nome comum traz <b>homônimos</b> — confira tribunal, órgão e classe antes de salvar.</div>`;
+      area.innerHTML = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">PROCESSOS ACHADOS PELO NOME (${processos.length})</h2>` + resumo + processos.map(({ item: it, publicacoes }, idx) => {
         const numero = formatarCNJ(it.numero_processo);
         const trecho = textoSemHtml(it.texto).slice(0, 280);
         return `
@@ -657,10 +676,10 @@
             </div>
             <div class="card-title">${escapeHtml(it.nomeClasse || 'Processo')}</div>
             <div class="card-num">Nº: ${escapeHtml(numero)}</div>
-            <div class="card-detail">${escapeHtml(it.nomeOrgao || 'Órgão não informado')}</div>
+            <div class="card-detail">${escapeHtml(it.nomeOrgao || 'Órgão não informado')} • ${publicacoes} publicação(ões) achada(s)</div>
             <div class="card-mov">
-              📰 <b>Última publicação (${escapeHtml(formatarDataBr(it.data_disponibilizacao))}):</b> ${escapeHtml(it.tipoComunicacao || 'Comunicação')}${trecho ? ` — ${escapeHtml(trecho)}…` : ''}
-              <div id="mov-nome-${idx}" style="margin-top:6px;">📌 <b>Última movimentação:</b> consultando no DataJud…</div>
+              📰 <b>Publicação mais recente (${escapeHtml(formatarDataBr(it.data_disponibilizacao))}):</b> ${escapeHtml(it.tipoComunicacao || 'Comunicação')}${trecho ? ` — ${escapeHtml(trecho)}…` : ''}
+              <div id="mov-nome-${idx}" style="margin-top:6px;">📌 <b>Última movimentação:</b> ${idx < 15 ? 'consultando no DataJud…' : 'copie o número e pesquise na aba Nº Processo.'}</div>
             </div>
             <div class="card-actions">
               <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(numero)}">📋 Copiar</button>
@@ -670,27 +689,33 @@
           </div>`;
       }).join('');
 
-      // Enriquece os 5 primeiros com a última movimentação do DataJud, um a um.
-      for (let idx = 0; idx < Math.min(5, processos.length); idx++) {
-        const alvo = document.getElementById(`mov-nome-${idx}`);
-        if (!alvo) break;
-        try {
-          const { dados } = await buscarNumeroDataJud(formatarCNJ(processos[idx].numero_processo));
-          const p = dados && dados.sucesso && dados.processos && dados.processos[0];
-          if (p) {
-            ultimosResultadosBusca[idx] = { ...ultimosResultadosBusca[idx], ...p };
-            alvo.innerHTML = `📌 <b>Última movimentação (${escapeHtml(p.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(p.ultimaMovimentacao?.nome || 'Sem registro')}<div style="margin-top:4px;">⏰ <b>Prazos:</b> ${escapeHtml(p.avisoPrazos || 'Confira no portal do tribunal.')}</div>`;
-          } else {
-            alvo.innerHTML = '📌 <b>Última movimentação:</b> DataJud não retornou agora; copie o número e pesquise na aba Nº Processo.';
+      // Enriquece até 15 processos com o DataJud, 2 por vez, sem travar a tela:
+      // cada card atualiza sozinho quando a resposta chega.
+      const totalEnriquecer = Math.min(15, processos.length);
+      let proximo = 0;
+      const trabalhador = async () => {
+        while (proximo < totalEnriquecer) {
+          const idx = proximo++;
+          const alvo = document.getElementById(`mov-nome-${idx}`);
+          if (!alvo) continue;
+          try {
+            const { dados } = await buscarNumeroDataJud(formatarCNJ(processos[idx].item.numero_processo));
+            const proc = dados && dados.sucesso && dados.processos && dados.processos[0];
+            const el = document.getElementById(`mov-nome-${idx}`);
+            if (!el) continue;
+            if (proc) {
+              ultimosResultadosBusca[idx] = { ...ultimosResultadosBusca[idx], ...proc };
+              el.innerHTML = `📌 <b>Última movimentação (${escapeHtml(proc.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(proc.ultimaMovimentacao?.nome || 'Sem registro')}<div style="margin-top:4px;">⏰ <b>Prazos:</b> ${escapeHtml(proc.avisoPrazos || 'Confira no portal do tribunal.')}</div>`;
+            } else {
+              el.innerHTML = '📌 <b>Última movimentação:</b> DataJud não retornou agora; copie o número e pesquise na aba Nº Processo.';
+            }
+          } catch (_) {
+            const el = document.getElementById(`mov-nome-${idx}`);
+            if (el) el.innerHTML = '📌 <b>Última movimentação:</b> não deu para consultar o DataJud agora; copie o número e pesquise na aba Nº Processo.';
           }
-        } catch (_) {
-          alvo.innerHTML = '📌 <b>Última movimentação:</b> não deu para consultar o DataJud agora; copie o número e pesquise na aba Nº Processo.';
         }
-      }
-      for (let idx = 5; idx < processos.length; idx++) {
-        const alvo = document.getElementById(`mov-nome-${idx}`);
-        if (alvo) alvo.innerHTML = '📌 <b>Última movimentação:</b> copie o número e pesquise na aba Nº Processo.';
-      }
+      };
+      await Promise.all([trabalhador(), trabalhador()]);
     } catch (err) {
       loading.style.display = 'none';
       btn.disabled = false;
