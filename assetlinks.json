@@ -1,1 +1,8 @@
-[]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.jussmart.rebeccaisabel",
+        "sha256_cert_fingerprints": ["09:EE:26:84:12:91:41:67:6E:16:32:A1:E9:9D:CE:4B:83:9C:F3:14:B7:42:A4:F6:BE:48:54:FD:A8:E9:AC:10"]
+      }
+    }]
