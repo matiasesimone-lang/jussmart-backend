@@ -26,7 +26,7 @@ function requestJson(baseUrl, method, path, body) {
         let raw = '';
         res.on('data', (chunk) => (raw += chunk));
         res.on('end', () => {
-          const isJson = (res.headers['content-type'] || '').includes('application/json');
+          const isJson = (res.headers['content-type'] || '').includes('json');
           resolve({ status: res.statusCode, data: isJson ? JSON.parse(raw) : raw });
         });
       }
@@ -100,6 +100,27 @@ async function run() {
     const appPage = await requestJson(baseUrl, 'GET', '/app');
     assert.strictEqual(appPage.status, 200);
     assert.ok(appPage.data.includes('JusSmart'));
+
+
+    // PWA instalável: manifest, service worker, ícones e assetlinks
+    const manifest = await requestJson(baseUrl, 'GET', '/manifest.json');
+    assert.strictEqual(manifest.status, 200);
+    assert.strictEqual(manifest.data.name, 'JusSmart — Dra. Rebecca Isabel');
+    assert.strictEqual(manifest.data.start_url, '/app');
+    assert.strictEqual(manifest.data.display, 'standalone');
+    assert.ok(manifest.data.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+    const sw = await requestJson(baseUrl, 'GET', '/sw.js');
+    assert.strictEqual(sw.status, 200);
+    assert.ok(String(sw.data).includes("jussmart-v1"));
+    for (const icone of ['/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png']) {
+      const r = await requestJson(baseUrl, 'GET', icone);
+      assert.strictEqual(r.status, 200, icone);
+    }
+    const assetlinks = await requestJson(baseUrl, 'GET', '/.well-known/assetlinks.json');
+    assert.strictEqual(assetlinks.status, 200);
+    assert.ok(Array.isArray(assetlinks.data));
+    assert.ok(appPage.data.includes('btnInstalarApp'));
+    assert.ok(appPage.data.includes("register('/sw.js')"));
 
     // Bloqueia vazamento de server.js
     const leak = await requestJson(baseUrl, 'GET', '/server.js');

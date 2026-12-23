@@ -492,8 +492,33 @@ app.get('/app', (req, res) => {
 });
 
 app.get('/manifest.json', (req, res) => {
+  res.type('application/manifest+json');
   res.sendFile(path.join(__dirname, 'manifest.json'));
 });
+
+// PWA: service worker + ícones (gerados da logo da Dra. Rebecca Isabel)
+app.get('/sw.js', (req, res) => {
+  res.set('Service-Worker-Allowed', '/');
+  res.set('Cache-Control', 'no-cache');
+  res.type('application/javascript');
+  res.sendFile(path.join(__dirname, 'sw.js'));
+});
+const ICONES = require('./icons.js');
+for (const icone of Object.keys(ICONES)) {
+  app.get('/' + icone, (req, res) => {
+    res.set('Cache-Control', 'public, max-age=604800');
+    res.type('image/png');
+    res.send(Buffer.from(ICONES[icone], 'base64'));
+  });
+}
+
+// TWA/Android: Digital Asset Links (preenchido com a fingerprint da chave de assinatura do APK)
+const ASSETLINKS = require('./assetlinks.json');
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.type('application/json');
+  res.json(ASSETLINKS);
+});
+
 
 // Endpoint novo usado pelo index.html (formato normalizado)
 app.post('/api/buscar', async (req, res) => {
