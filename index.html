@@ -122,7 +122,7 @@
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
     <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #1e50ff, #06b6d4); width: 100%;">Pesquisar no DataJud/CNJ</button>
-    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando, pode demorar até cerca de 2 minutos — não feche esta tela.</span></div>
+    <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando o DataJud/CNJ, que está lento: pode levar alguns minutos. Esta tela atualiza sozinha, não feche.</span></div>
 
     <div id="areaResultadosBusca" style="margin-top: 16px;"></div>
   </div>
@@ -552,18 +552,24 @@
     area.innerHTML = '';
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 150000);
-
-      const resp = await fetch(URL_BACKEND, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tipo: 'numero', termo: valor }),
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-
-      const dados = await resp.json();
+      // Consulta assíncrona: pergunta de novo a cada 5s por até 6 minutos.
+      let resp = null;
+      let dados = null;
+      const limite = Date.now() + 6 * 60 * 1000;
+      while (true) {
+        resp = await fetch(URL_BACKEND, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tipo: 'numero', termo: valor }),
+        });
+        dados = await resp.json();
+        if (!dados.consultando) break;
+        if (Date.now() > limite) {
+          dados = { sucesso: false, processos: [], aviso: 'O DataJud não respondeu em 6 minutos. Tente de novo mais tarde ou use os atalhos:' };
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 5000));
+      }
       loading.style.display = 'none';
       btn.disabled = false;
 
@@ -599,6 +605,7 @@
                 <div class="card-mov">
                   📌 <b>Última (${escapeHtml(p.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(p.ultimaMovimentacao?.nome || 'Sem registro')}
                   ${movsHtml}
+                  <div style="margin-top:6px;">⏰ <b>Prazos:</b> ${escapeHtml(p.avisoPrazos || 'Confira no portal do tribunal.')}</div>
                 </div>
                 <div class="card-actions">
                   <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(p.numero || p.numeroProcesso)}">📋 Copiar</button>

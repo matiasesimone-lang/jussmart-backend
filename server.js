@@ -193,7 +193,12 @@ function normalizarProcesso(hit, alias) {
     ultimaMovimentacao: {
       nome: ultimaMov.nome || 'Sem movimentação recente registrada',
       data: formatarDataPtBR(ultimaMov.dataHora),
+      orgaoJulgador: ultimaMov.orgaoJulgador?.nome || null,
     },
+    // A API pública do DataJud não traz prazo processual; não inventar.
+    prazos: null,
+    avisoPrazos:
+      'Prazo não informado pelo DataJud. Confira o prazo oficial no portal do tribunal/PJe.',
     movimentosRecentes: movimentosBrutos.slice(0, 5).map((m) => ({
       codigo: m?.codigo ?? null,
       nome: m?.nome || 'Movimentação',
@@ -208,54 +213,70 @@ function normalizarProcesso(hit, alias) {
 
 async function consultarTribunal(alias, numeroLimpo) {
   const url = `${DATAJUD_BASE_URL}/api_publica_${alias}/_search`;
+  // Consulta enxuta: 1 resultado, sem contar total, só campos usados.
+  // (term exato foi testado e deu 504; match é o exemplo oficial do CNJ.)
   const payload = {
-    size: 5,
-    query: {
-      match: {
-        numeroProcesso: numeroLimpo,
-      },
-    },
+    size: 1,
+    track_total_hits: false,
+    query: { match: { numeroProcesso: numeroLimpo } },
+    _source: [
+      'numeroProcesso', 'tribunal', 'grau', 'classe', 'assuntos',
+      'orgaoJulgador', 'sistema', 'dataAjuizamento',
+      'dataHoraUltimaAtualizacao', 'movimentos',
+    ],
   };
 
-  try {
-    const response = await axios.post(url, payload, {
-      headers: {
-        Authorization: AUTH_HEADER,
-        'Content-Type': 'application/json',
-      },
-      timeout: 120000,
-    });
-
-    const hits = response.data?.hits?.hits || [];
-    const totalHits = response.data?.hits?.total?.value ?? hits.length;
-    const processos = hits.map((hit) => normalizarProcesso(hit, alias));
-
-    return {
-      alias,
-      ok: true,
-      status: totalHits > 0 ? 'sucesso' : 'sem_resultados',
-      total_encontrado: totalHits,
-      processos,
-    };
-  } catch (error) {
-    const httpStatus = error.response?.status || null;
-    const detalhe =
-      httpStatus === 401 || httpStatus === 403
-        ? 'Chave pública do DataJud recusada/expirada (defina DATAJUD_API_KEY no servidor).'
-        : error.code === 'ECONNABORTED'
-          ? 'Tempo limite esgotado ao consultar o tribunal.'
-          : error.message;
-
-    return {
-      alias,
-      ok: false,
-      status: 'erro',
-      httpStatus,
-      erro: detalhe,
-      total_encontrado: 0,
-      processos: [],
-    };
+  let ultimoErro = null;
+  // O gateway do DataJud corta em ~60s (504) e a consulta costuma
+  // responder em 40-55s quando responde: tentar de novo ajuda.
+  for (let tentativa = 1; tentativa <= 3; tentativa++) {
+    try {
+      const response = await axios.post(url, payload, {
+        headers: {
+          Authorization: AUTH_HEADER,
+          'Content-Type': 'application/json',
+        },
+        timeout: 70000,
+      });
+      const hits = response.data?.hits?.hits || [];
+      // Shards falhando = resposta incompleta; tratar como erro p/ retry.
+      const shards = response.data?._shards || {};
+      if (shards.failed > 0 && hits.length === 0 && tentativa < 3) {
+        ultimoErro = { httpStatus: null, erro: 'DataJud respondeu incompleto (shard falhou).' };
+        continue;
+      }
+      const processos = hits.map((hit) => normalizarProcesso(hit, alias));
+      return {
+        alias,
+        ok: true,
+        status: hits.length > 0 ? 'sucesso' : 'sem_resultados',
+        total_encontrado: hits.length,
+        processos,
+        tentativas: tentativa,
+      };
+    } catch (error) {
+      const httpStatus = error.response?.status || null;
+      ultimoErro = {
+        httpStatus,
+        erro:
+          httpStatus === 401 || httpStatus === 403
+            ? 'Chave pública do DataJud recusada/expirada (defina DATAJUD_API_KEY no servidor).'
+            : error.code === 'ECONNABORTED' || httpStatus === 504
+              ? 'Tempo limite esgotado ao consultar o tribunal.'
+              : error.message,
+      };
+      if (httpStatus === 401 || httpStatus === 403) break;
+    }
   }
+  return {
+    alias,
+    ok: false,
+    status: 'erro',
+    httpStatus: ultimoErro?.httpStatus ?? null,
+    erro: ultimoErro?.erro || 'Erro ao consultar o tribunal.',
+    total_encontrado: 0,
+    processos: [],
+  };
 }
 
 async function executarEmLotes(itens, tamanhoLote, fn) {
@@ -385,6 +406,51 @@ async function processarConsulta(reqBody) {
   };
 }
 
+// Cache em memória (6h) + consulta assíncrona: o DataJud pode levar
+// minutos; a tela pergunta de novo em vez de ficar pendurada.
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const cacheConsultas = new Map();
+const consultasEmAndamento = new Map();
+
+function chaveConsulta(reqBody) {
+  const tipo = String(reqBody?.tipo || 'numero').toLowerCase().trim();
+  if (tipo !== 'numero') return null;
+  const digitos = extrairApenasDigitos(reqBody?.termo ?? reqBody?.valor ?? '');
+  return digitos.length === 20 ? digitos : null;
+}
+
+async function buscarComCache(reqBody) {
+  const chave = chaveConsulta(reqBody);
+  if (!chave) return { httpCode: 200, body: null, sincrono: true };
+  const cached = cacheConsultas.get(chave);
+  const ttl = cached?.body?.erros?.length ? 2 * 60 * 1000 : CACHE_TTL_MS;
+  if (cached && Date.now() - cached.quando < ttl) {
+    return { httpCode: 200, body: { ...cached.body, cache: true } };
+  }
+  if (!consultasEmAndamento.has(chave)) {
+    const job = processarConsulta(reqBody)
+      .then((resultado) => {
+        if (resultado.httpCode === 200) {
+          cacheConsultas.set(chave, { quando: Date.now(), body: resultado.body });
+        }
+        return resultado;
+      })
+      .finally(() => consultasEmAndamento.delete(chave));
+    consultasEmAndamento.set(chave, job);
+  }
+  return {
+    httpCode: 202,
+    body: {
+      sucesso: false,
+      consultando: true,
+      numeroBuscado: formatarNumeroCNJ(chave),
+      aviso:
+        'Consultando o DataJud/CNJ. A base pública está lenta e pode levar alguns minutos; esta tela atualiza sozinha.',
+      processos: [],
+    },
+  };
+}
+
 // Health check padrão (mantido em / para compatibilidade com o Render)
 app.get('/', (req, res) => {
   res.json({
@@ -424,6 +490,10 @@ app.get('/manifest.json', (req, res) => {
 // Endpoint novo usado pelo index.html (formato normalizado)
 app.post('/api/buscar', async (req, res) => {
   try {
+    const assincrono = await buscarComCache(req.body);
+    if (!assincrono.sincrono) {
+      return res.status(assincrono.httpCode).json(assincrono.body);
+    }
     const { httpCode, body } = await processarConsulta(req.body);
     return res.status(httpCode).json(body);
   } catch (err) {
