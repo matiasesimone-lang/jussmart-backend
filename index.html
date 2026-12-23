@@ -466,7 +466,7 @@
       input.placeholder = 'Ex: 0000001-11.2099.8.05.0001';
     } else if (tipo === 'cpf') {
       label.textContent = 'Digite o CPF ou CNPJ';
-      hint.textContent = 'Busca automática no TJBA e no TRF1 quando ativada (fonte Vigilant). Se ainda não estiver ativada, a tela mostra as consultas oficiais do TJBA, TRF1 e Jus.br.';
+      hint.textContent = 'Não existe busca automática gratuita por CPF/CNPJ (a base pública do CNJ não indexa partes, por LGPD). Aqui você copia o documento e consulta grátis nos portais oficiais do TJBA, do TRF1 e no Jus.br com gov.br.';
       input.inputMode = 'numeric';
       input.placeholder = 'Ex: 000.000.000-00';
     } else {
@@ -479,7 +479,7 @@
     document.getElementById('areaResultadosBusca').innerHTML = '';
     document.getElementById('btnExecutarBusca').textContent =
       tipo === 'nome' ? 'Pesquisar por nome no DJEN (grátis)' :
-      tipo === 'cpf' ? 'Pesquisar por CPF/CNPJ' :
+      tipo === 'cpf' ? 'Ver consultas oficiais grátis' :
       'Pesquisar no DataJud/CNJ';
   }
 
@@ -726,12 +726,10 @@
     }
   }
 
-  const URL_CPF = URL_BACKEND.replace(/\/api\/buscar$/, '/api/cpf');
-
   function htmlConsultasOficiais(valor) {
     return `
       <div class="card">
-        <div class="card-top"><span class="badge-tj">Consultas oficiais</span><span class="badge-aviso">RESERVA</span></div>
+        <div class="card-top"><span class="badge-tj">Consultas oficiais</span><span class="badge-aviso">GRÁTIS</span></div>
         <div class="card-detail">Copie o documento e cole na consulta oficial, ou entre no Jus.br com gov.br para ver seus próprios processos.</div>
         <div class="card-actions">
           <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(valor)}">📋 Copiar documento</button>
@@ -742,74 +740,17 @@
       </div>`;
   }
 
-  async function executarBuscaCpf(valor) {
+  function executarBuscaCpf(valor) {
     const area = document.getElementById('areaResultadosBusca');
-    const loading = document.getElementById('loadingMsg');
-    const btn = document.getElementById('btnExecutarBusca');
     const digitos = valor.replace(/\D/g, '');
     if (![11, 14].includes(digitos.length)) {
       mostrarToast('Digite um CPF (11 dígitos) ou CNPJ (14 dígitos).');
       return;
     }
-    loading.style.display = 'block';
-    loading.innerHTML = '⏳ Consultando por CPF/CNPJ no TJBA e no TRF1...<br><span style="color:#94a3b8;font-size:0.74rem;">Pode levar alguns minutos. Não feche esta tela.</span>';
-    btn.disabled = true;
-    area.innerHTML = '';
-    try {
-      let resp = await fetch(URL_CPF, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ documento: digitos }),
-      });
-      let dados = await resp.json();
-      // Coleta nos tribunais pode demorar: espera até 10 minutos, mostrando
-      // o progresso. Se fechar e pesquisar de novo o mesmo documento, o
-      // servidor retoma a mesma consulta sem gastar crédito novo.
-      const inicioEspera = Date.now();
-      const limite = inicioEspera + 10 * 60 * 1000;
-      while (dados.consultando && dados.consultId && Date.now() < limite) {
-        const seg = Math.round((Date.now() - inicioEspera) / 1000);
-        const trib = (dados.tribunais || []).map((t) => `${t.tribunal}: ${t.status === 'done' || t.status === 'completed' ? 'pronto' : 'coletando'}`).join(' • ');
-        loading.innerHTML = `⏳ Coletando nos tribunais... ${Math.floor(seg / 60)}min${String(seg % 60).padStart(2, '0')}s<br><span style="color:#94a3b8;font-size:0.74rem;">${escapeHtml(trib || 'TJBA e TRF1')} — pode levar alguns minutos. Não feche esta tela; se fechar, pesquisar de novo retoma sem gastar crédito.</span>`;
-        await new Promise((r) => setTimeout(r, 5000));
-        try {
-          resp = await fetch(`${URL_CPF}?consult_id=${encodeURIComponent(dados.consultId)}`);
-          dados = await resp.json();
-        } catch (_) { /* falha passageira: continua tentando */ }
-      }
-      loading.style.display = 'none';
-      btn.disabled = false;
-      if (dados.ativacaoPendente || !dados.sucesso || !dados.processos?.length) {
-        ultimosResultadosBusca = [];
-        const msgCpf = dados.consultando
-          ? 'A consulta por CPF ainda está rodando na fonte e não terminou. Pesquise de novo daqui a pouco: retoma a mesma consulta, sem gastar crédito novo — não é resultado vazio.'
-          : (dados.aviso || dados.erro || 'Nenhum processo encontrado para esse documento nos tribunais consultados.');
-        area.innerHTML = `<div class="card"><div class="card-mov">📌 ${escapeHtml(msgCpf)}</div></div>` + htmlConsultasOficiais(valor);
-        return;
-      }
-      ultimosResultadosBusca = dados.processos;
-      const tribunais = [...new Set(dados.processos.map((p) => p.tribunal).filter(Boolean))];
-      area.innerHTML = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">PROCESSOS ACHADOS PELO CPF/CNPJ (${dados.processos.length})</h2>` +
-        `<div class="card-mov" style="margin-bottom:12px;">🔎 <b>${dados.processos.length} processo(s)</b> em ${escapeHtml(tribunais.join(', '))}. Tribunal não consultado e processo em segredo de justiça não aparecem.</div>` +
-        dados.processos.map((p, idx) => `
-          <div class="card">
-            <div class="card-top"><span class="badge-tj">${escapeHtml(p.tribunal || 'CNJ')}</span><span class="${p.situacao === 'INATIVO' ? 'badge-inativo' : 'badge-ativo'}">${escapeHtml(p.status || 'Em andamento')}</span></div>
-            <div class="card-title">${escapeHtml(p.classe || 'Processo')}</div>
-            <div class="card-num">Nº: ${escapeHtml(p.numero)}</div>
-            <div class="card-detail">${escapeHtml(p.orgaoJulgador || 'Órgão não informado')} • Ajuizado: ${escapeHtml(p.dataAjuizamento || 'N/A')}</div>
-            <div class="card-mov">📌 <b>Última movimentação (${escapeHtml(p.ultimaMovimentacao?.data || 'N/A')}):</b> ${escapeHtml(p.ultimaMovimentacao?.nome || 'Sem registro')}<div style="margin-top:4px;">⏰ <b>Prazos:</b> ${escapeHtml(p.avisoPrazos || 'Confira no portal do tribunal.')}</div></div>
-            <div class="card-actions">
-              <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(p.numero)}">📋 Copiar</button>
-              <button class="btn-action btn-save-central" type="button" data-action="save-result" data-index="${idx}">➕ Salvar</button>
-              ${p.linkConsulta ? `<a href="${escapeHtml(safeHttpUrl(p.linkConsulta))}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Portal</a>` : ''}
-            </div>
-          </div>`).join('') + htmlConsultasOficiais(valor);
-    } catch (_) {
-      loading.style.display = 'none';
-      btn.disabled = false;
-      ultimosResultadosBusca = [];
-      area.innerHTML = '<div class="card"><div class="card-mov">📌 Não foi possível consultar por CPF agora. Use as consultas oficiais:</div></div>' + htmlConsultasOficiais(valor);
-    }
+    ultimosResultadosBusca = [];
+    area.innerHTML =
+      '<div class="card"><div class="card-mov">📌 Não existe busca automática gratuita por CPF/CNPJ: a base pública do CNJ não indexa partes (LGPD). Use as consultas oficiais gratuitas abaixo — copie o documento e cole no portal do tribunal, ou veja seus próprios processos no Jus.br com gov.br. Achou o número do processo? Pesquise na aba Nº Processo para ver a última movimentação.</div></div>' +
+      htmlConsultasOficiais(valor);
   }
 
   async function executarBuscaExterna() {
@@ -824,7 +765,7 @@
     }
 
     if (tipoBuscaExterna === 'cpf') {
-      await executarBuscaCpf(valor);
+      executarBuscaCpf(valor);
       return;
     }
     if (tipoBuscaExterna === 'nome') {

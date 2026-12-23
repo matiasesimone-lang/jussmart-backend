@@ -1,7 +1,4 @@
 const assert = require('assert');
-// Mock do Vigilant definido antes de carregar o servidor (sem rede externa)
-process.env.VIGILANT_API_URL = 'http://127.0.0.1:18931/api/v1';
-process.env.VIGILANT_API_KEY = 'chave-de-teste';
 const http = require('http');
 const {
   app,
@@ -11,9 +8,6 @@ const {
   identificarTribunalPorCNJ,
   normalizarProcesso,
   detectarBaixa,
-  validarDocumento,
-  normalizarConsultaVigilant,
-  processarConsultaCpf,
 } = require('./server');
 
 function requestJson(baseUrl, method, path, body) {
@@ -124,63 +118,9 @@ async function run() {
     assert.strictEqual(lgpd1.data.lgpdRestrito, true);
     assert.strictEqual(lgpd1.data.sucesso, false);
 
-    // CPF/CNPJ: validação e integração Vigilant sem chave (não chama rede)
-    assert.strictEqual(validarDocumento('52998224725'), true);
-    assert.strictEqual(validarDocumento('52998224726'), false);
-    assert.strictEqual(validarDocumento('11222333000181'), true);
-    const normCpf = normalizarConsultaVigilant({ data: { status: 'done', courts: [{ court: 'TJBA', status: 'done', processes: [{ numero_processo_unico: '0000001-11.2099.8.05.0001', classe: 'Procedimento Comum', situacao: 'Em andamento', distribuido_em: '15/01/2024', movimentos: [{ data_movimento: '01/03/2024', descricao: 'Juntada' }] }] }] } });
-    assert.strictEqual(normCpf.total_encontrado, 1);
-    assert.strictEqual(normCpf.processos[0].ultimaMovimentacao.nome, 'Juntada');
-    // Regressão: 202 de criação não tem status, tem source processing + queued
-    const norm202 = normalizarConsultaVigilant({ data: { consult_id: '550e8400-e29b-41d4-a716-446655440000', source: 'processing', courts: [{ court: 'TJBA', status: 'queued', system: 'pje' }, { court: 'TRF1', status: 'queued', system: 'pje' }] } });
-    assert.strictEqual(norm202.consultando, true);
-    assert.strictEqual(norm202.consultId, '550e8400-e29b-41d4-a716-446655440000');
-    assert.strictEqual(norm202.aviso, null);
-    const normFalha = normalizarConsultaVigilant({ data: { status: 'done', courts: [{ court: 'TJBA', status: 'exhausted', processes: [] }] } });
-    assert.strictEqual(normFalha.consultando, false);
-    assert.ok(/não conseguiu consultar TJBA/.test(normFalha.aviso));
-    delete process.env.VIGILANT_API_KEY;
-    const cpfSemChave = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '529.982.247-25' });
-    assert.strictEqual(cpfSemChave.status, 200);
-    assert.strictEqual(cpfSemChave.data.ativacaoPendente, true);
-    const cpfInvalido = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '111.111.111-11' });
-    assert.strictEqual(cpfInvalido.status, 400);
-
-    // Retomada: pesquisar de novo o mesmo documento não cria outra consulta
-    let postsVigilant = 0;
-    let getsVigilant = 0;
-    let coletaPronta = false;
-    const mock = http.createServer((req, res) => {
-      res.setHeader('Content-Type', 'application/json');
-      if (req.method === 'POST') {
-        postsVigilant++;
-        res.statusCode = 202;
-        return res.end(JSON.stringify({ data: { consult_id: '550e8400-e29b-41d4-a716-446655440001', source: 'processing', courts: [{ court: 'TJBA', status: 'queued' }, { court: 'TRF1', status: 'queued' }] } }));
-      }
-      getsVigilant++;
-      if (!coletaPronta) {
-        return res.end(JSON.stringify({ data: { consult_id: '550e8400-e29b-41d4-a716-446655440001', status: 'processing', courts: [{ court: 'TJBA', status: 'processing' }, { court: 'TRF1', status: 'queued' }] } }));
-      }
-      return res.end(JSON.stringify({ data: { consult_id: '550e8400-e29b-41d4-a716-446655440001', status: 'done', courts: [{ court: 'TJBA', status: 'done', processes: [{ numero_processo_unico: '0000001-11.2099.8.05.0001', classe: 'Procedimento Comum', situacao: 'Em andamento', movimentos: [{ data_movimento: '01/03/2024', descricao: 'Juntada' }] }] }, { court: 'TRF1', status: 'done', processes: [] }] } }));
-    });
-    await new Promise((r) => mock.listen(18931, r));
-    try {
-      process.env.VIGILANT_API_KEY = 'chave-de-teste';
-      const primeira = await processarConsultaCpf({ documento: '52998224725' });
-      assert.strictEqual(primeira.body.consultando, true);
-      const segunda = await processarConsultaCpf({ documento: '529.982.247-25' });
-      assert.strictEqual(segunda.body.consultando, true);
-      assert.strictEqual(segunda.body.retomada, true);
-      assert.strictEqual(postsVigilant, 1, 'retomada não pode criar outra consulta (crédito)');
-      coletaPronta = true;
-      const terceira = await processarConsultaCpf({ documento: '52998224725' });
-      assert.strictEqual(terceira.body.total_encontrado, 1);
-      assert.strictEqual(postsVigilant, 1);
-      assert.ok(getsVigilant >= 2);
-    } finally {
-      mock.close();
-      delete process.env.VIGILANT_API_KEY;
-    }
+    // Busca paga por CPF removida: endpoint não existe mais
+    const cpfRemovido = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '529.982.247-25' });
+    assert.strictEqual(cpfRemovido.status, 404);
 
     const lgpd2 = await requestJson(baseUrl, 'POST', '/consultar', { tipo: 'nome', termo: 'Maria Silva' });
     assert.strictEqual(lgpd2.status, 200);
