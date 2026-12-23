@@ -5,20 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>JusSmart — Dra. Rebecca Isabel</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#1e50ff">
+  <meta name="theme-color" content="#2b2430">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom)); line-height: 1.45; min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; }
     .app-card { width: 100%; max-width: 460px; background: #1e293b; border-radius: 20px; padding: 20px 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #334155; margin-top: 6px; }
 
     .header { text-align: center; margin-bottom: 18px; }
-    .logo-badge { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #1e50ff, #06b6d4); padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 0.95rem; color: #fff; margin-bottom: 6px; }
+    .logo-badge { display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #7c5c6e, #b08d6a); padding: 8px 18px; border-radius: 20px; font-weight: bold; font-size: 0.95rem; color: #fff; margin-bottom: 6px; }
     .header h1 { font-size: 1.35rem; color: #fff; }
     .header p { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
 
     .mode-switcher { display: flex; gap: 6px; background: #0f172a; padding: 4px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
     .mode-btn { flex: 1; min-height: 48px; padding: 12px 8px; border: none; background: transparent; color: #94a3b8; font-size: 0.82rem; font-weight: bold; border-radius: 10px; cursor: pointer; transition: all 0.2s; }
-    .mode-btn.active { background: linear-gradient(135deg, #1e50ff, #06b6d4); color: #fff; }
+    .mode-btn.active { background: linear-gradient(135deg, #7c5c6e, #b08d6a); color: #fff; }
 
     .search-box { margin-bottom: 12px; }
     .search-box input { width: 100%; min-height: 50px; padding: 13px 14px; background: #0f172a; border: 1px solid #334155; border-radius: 12px; color: #fff; font-size: 16px; outline: none; }
@@ -80,7 +80,7 @@
     <div class="logo-badge">⚖️ JusSmart</div>
     <h1>Plataforma Processual</h1>
     <p>Gestão de Processos e Consulta DataJud/CNJ</p>
-    <p style="margin-top:8px;font-size:0.85rem;color:#cbd5e1;">Dra. Rebecca Isabel · <a href="tel:+5574988590002" style="color:#22d3ee;text-decoration:none;">(74) 98859-0002</a></p>
+    <p style="margin-top:8px;font-size:0.85rem;color:#cbd5e1;">Dra. Rebecca Isabel · <a href="tel:+5574988590002" style="color:#d8b4a0;text-decoration:none;">(74) 98859-0002</a></p>
   </div>
 
   <div class="mode-switcher">
@@ -121,7 +121,7 @@
     </div>
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
-    <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #1e50ff, #06b6d4); width: 100%;">Pesquisar no DataJud/CNJ</button>
+    <button class="btn-add-main" id="btnExecutarBusca" type="button" style="background: linear-gradient(135deg, #7c5c6e, #b08d6a); width: 100%;">Pesquisar no DataJud/CNJ</button>
     <div class="loading" id="loadingMsg">⏳ Consultando a base pública do DataJud/CNJ...<br><span style="color:#94a3b8;font-size:0.74rem;">Consultando o DataJud/CNJ, que está lento: pode levar alguns minutos. Esta tela atualiza sozinha, não feche.</span></div>
 
     <div id="areaResultadosBusca" style="margin-top: 16px;"></div>
