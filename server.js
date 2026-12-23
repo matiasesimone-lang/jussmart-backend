@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 app.use(cors());
@@ -451,6 +452,166 @@ async function buscarComCache(reqBody) {
   };
 }
 
+
+// ---- Busca por CPF/CNPJ via Vigilant (TrackJud) ----
+// Não existe fonte oficial gratuita e automática por CPF: DataJud não
+// indexa partes (LGPD), DJEN não aceita CPF, PDPJ é restrito e Jus.br/
+// tribunais exigem login/captcha humano. A integração abaixo só funciona
+// se VIGILANT_API_KEY estiver definida no ambiente do servidor (Render);
+// a chave nunca vai para o repositório nem para o navegador.
+const VIGILANT_BASE_URL = (
+  process.env.VIGILANT_API_URL || 'https://vigilant.trackjud.com.br/api/v1'
+).replace(/\/+$/, '');
+
+function tribunaisVigilant() {
+  const bruto = String(process.env.VIGILANT_COURTS || 'TJBA,TRF1');
+  const lista = bruto.split(',').map((t) => t.trim().toUpperCase()).filter(Boolean);
+  return lista.length ? lista.slice(0, 10) : ['TJBA', 'TRF1'];
+}
+
+function validarDocumento(digitos) {
+  const d = extrairApenasDigitos(digitos);
+  if (/^(\d)\1+$/.test(d)) return false;
+  const dv = (base, pesos) => {
+    const soma = base.split('').reduce((acc, n, i) => acc + Number(n) * pesos[i], 0);
+    const resto = soma % 11;
+    return resto < 2 ? 0 : 11 - resto;
+  };
+  if (d.length === 11) {
+    return dv(d.slice(0, 9), [10,9,8,7,6,5,4,3,2]) === Number(d[9]) &&
+           dv(d.slice(0, 10), [11,10,9,8,7,6,5,4,3,2]) === Number(d[10]);
+  }
+  if (d.length === 14) {
+    return dv(d.slice(0, 12), [5,4,3,2,9,8,7,6,5,4,3,2]) === Number(d[12]) &&
+           dv(d.slice(0, 13), [6,5,4,3,2,9,8,7,6,5,4,3,2]) === Number(d[13]);
+  }
+  return false;
+}
+
+function normalizarProcessoVigilant(proc, tribunal) {
+  const movimentos = Array.isArray(proc.movimentos) ? proc.movimentos : [];
+  const parseData = (txt) => {
+    const m = String(txt || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0;
+  };
+  const ultimo = [...movimentos].sort(
+    (a, b) => parseData(b.data_movimento || b.data) - parseData(a.data_movimento || a.data)
+  )[0];
+  const numero = formatarNumeroCNJ(proc.numero_processo_unico || proc.numero || '');
+  const sigla = String(tribunal || '').toUpperCase();
+  return {
+    numero,
+    tribunal: sigla,
+    grau: proc.instance ? `${proc.instance}ª instância` : '',
+    classe: proc.classe || 'Procedimento Judicial',
+    orgaoJulgador: proc.orgao_julgador || proc.vara || proc.orgao || 'Órgão não informado',
+    dataAjuizamento: proc.distribuido_em || 'N/A',
+    situacao: /baix|arquiv|encerr/i.test(proc.situacao || '') ? 'INATIVO' : 'ATIVO',
+    status: proc.situacao || 'Em andamento',
+    ultimaMovimentacao: ultimo
+      ? { data: ultimo.data_movimento || ultimo.data || 'N/A', nome: ultimo.descricao || ultimo.nome || 'Movimentação' }
+      : { data: 'N/A', nome: 'Sem movimentação informada pela fonte' },
+    avisoPrazos: 'Prazo não informado pela fonte. Confira o prazo oficial no portal do tribunal/PJe.',
+    linkConsulta: LINKS_PORTAIS[sigla.toLowerCase()] || '',
+    partes: Array.isArray(proc.partes) ? proc.partes : [],
+    valorCausa: proc.valor_causa || null,
+    fonte: 'Vigilant (consulta pública do tribunal)',
+  };
+}
+
+function normalizarConsultaVigilant(dados) {
+  const consulta = dados?.data || dados || {};
+  const tribunais = Array.isArray(consulta.courts) ? consulta.courts : [];
+  const processos = [];
+  const resumoTribunais = tribunais.map((t) => {
+    const lista = Array.isArray(t.processes) ? t.processes : [];
+    lista.forEach((proc) => processos.push(normalizarProcessoVigilant(proc, t.court)));
+    return { tribunal: t.court, status: t.status || null, total: lista.length };
+  });
+  return {
+    sucesso: processos.length > 0,
+    consultando: consulta.status && consulta.status !== 'done',
+    consultId: consulta.consult_id || consulta.id || null,
+    status: consulta.status || null,
+    parcial: Boolean(consulta.partial),
+    total_encontrado: processos.length,
+    processos,
+    tribunais: resumoTribunais,
+    aviso: processos.length === 0 && consulta.status === 'done'
+      ? 'Nenhum processo público encontrado para esse documento nos tribunais consultados. Processo em segredo de justiça ou em tribunal não consultado não aparece.'
+      : null,
+  };
+}
+
+// Cache (hash do documento, nunca o documento em claro) + limite por IP:
+// cada busca consome créditos da conta do dono; não deixar drenarem.
+const cacheCpf = new Map();
+const acessosCpf = new Map();
+function limitarCpf(req) {
+  const ip = req.ip || req.socket?.remoteAddress || 'desconhecido';
+  const agora = Date.now();
+  const lista = (acessosCpf.get(ip) || []).filter((t) => agora - t < 60 * 60 * 1000);
+  if (lista.length >= 10) return false;
+  lista.push(agora);
+  acessosCpf.set(ip, lista);
+  return true;
+}
+
+async function chamarVigilant(metodo, caminho, corpo) {
+  const chave = String(process.env.VIGILANT_API_KEY || '').trim();
+  return axios({
+    method: metodo,
+    url: `${VIGILANT_BASE_URL}${caminho}`,
+    data: corpo,
+    timeout: 30000,
+    validateStatus: () => true,
+    headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
+  });
+}
+
+function erroVigilant(resp) {
+  if (resp.status === 401) return 'Chave do Vigilant recusada. Confira a variável VIGILANT_API_KEY no Render.';
+  if (resp.status === 402) return 'Créditos do Vigilant acabaram. Recarregue na conta Vigilant ou use as consultas oficiais abaixo.';
+  if (resp.status === 422) return 'Documento inválido para a fonte de consulta.';
+  if (resp.status === 400) return 'Tribunal não aceito pela fonte de consulta. Confira VIGILANT_COURTS no Render.';
+  return `A fonte de consulta por CPF respondeu erro ${resp.status}. Tente de novo ou use as consultas oficiais abaixo.`;
+}
+
+async function processarConsultaCpf(reqBody) {
+  const documento = extrairApenasDigitos(reqBody?.documento ?? reqBody?.termo ?? reqBody?.cpf ?? '');
+  if (![11, 14].includes(documento.length) || !validarDocumento(documento)) {
+    return { httpCode: 400, body: { sucesso: false, erro: 'CPF/CNPJ inválido. Confira os dígitos.' } };
+  }
+  if (!String(process.env.VIGILANT_API_KEY || '').trim()) {
+    return {
+      httpCode: 200,
+      body: {
+        sucesso: false,
+        ativacaoPendente: true,
+        total_encontrado: 0,
+        processos: [],
+        aviso:
+          'A busca automática por CPF/CNPJ está preparada, mas ainda não foi ativada: ' +
+          'falta criar a conta gratuita no Vigilant e colar a chave na variável ' +
+          'VIGILANT_API_KEY do Render. Enquanto isso, use as consultas oficiais abaixo.',
+      },
+    };
+  }
+  const tribunais = tribunaisVigilant();
+  const chaveCache = crypto.createHash('sha256').update(`${documento}|${tribunais.join(',')}`).digest('hex');
+  const cached = cacheCpf.get(chaveCache);
+  if (cached && Date.now() - cached.quando < CACHE_TTL_MS) {
+    return { httpCode: 200, body: { ...cached.body, cache: true } };
+  }
+  const resp = await chamarVigilant('POST', '/consults', { document: documento, courts: tribunais });
+  if (resp.status !== 200 && resp.status !== 202) {
+    return { httpCode: 200, body: { sucesso: false, processos: [], aviso: erroVigilant(resp) } };
+  }
+  const body = normalizarConsultaVigilant(resp.data);
+  if (!body.consultando) cacheCpf.set(chaveCache, { quando: Date.now(), body });
+  return { httpCode: resp.status === 202 ? 202 : 200, body };
+}
+
 // Health check padrão (mantido em / para compatibilidade com o Render)
 app.get('/', (req, res) => {
   res.json({
@@ -463,7 +624,7 @@ app.get('/', (req, res) => {
 });
 
 app.get('/health', (req, res) => {
-  res.json({ ok: true, total_tribunais: TRIBUNAIS.length });
+  res.json({ ok: true, total_tribunais: TRIBUNAIS.length, cpf_ativado: Boolean(String(process.env.VIGILANT_API_KEY || '').trim()) });
 });
 
 app.get('/tribunais', (req, res) => {
@@ -498,6 +659,35 @@ app.post('/api/buscar', async (req, res) => {
     return res.status(httpCode).json(body);
   } catch (err) {
     return res.status(500).json({ erro: 'Erro interno ao processar a consulta.' });
+  }
+});
+
+
+// Busca por CPF/CNPJ (Vigilant). Sem chave no ambiente, explica a ativação.
+app.post('/api/cpf', async (req, res) => {
+  try {
+    if (!limitarCpf(req)) {
+      return res.status(429).json({ sucesso: false, processos: [], aviso: 'Muitas consultas por CPF deste aparelho em uma hora. Espere um pouco ou use as consultas oficiais.' });
+    }
+    const { httpCode, body } = await processarConsultaCpf(req.body);
+    return res.status(httpCode).json(body);
+  } catch (err) {
+    return res.status(200).json({ sucesso: false, processos: [], aviso: 'Não foi possível falar com a fonte de consulta por CPF agora. Use as consultas oficiais abaixo.' });
+  }
+});
+
+app.get('/api/cpf', async (req, res) => {
+  try {
+    const id = String(req.query.consult_id || '').trim();
+    if (!/^[A-Za-z0-9-]{8,80}$/.test(id)) return res.status(400).json({ erro: 'Consulta inválida.' });
+    if (!String(process.env.VIGILANT_API_KEY || '').trim()) {
+      return res.json({ sucesso: false, ativacaoPendente: true, processos: [], aviso: 'Busca por CPF ainda não ativada (falta VIGILANT_API_KEY no Render).' });
+    }
+    const resp = await chamarVigilant('GET', `/consults/${encodeURIComponent(id)}`);
+    if (resp.status !== 200) return res.json({ sucesso: false, processos: [], aviso: erroVigilant(resp) });
+    return res.json(normalizarConsultaVigilant(resp.data));
+  } catch (err) {
+    return res.json({ sucesso: false, processos: [], aviso: 'Não foi possível conferir a consulta por CPF agora.' });
   }
 });
 
@@ -540,4 +730,7 @@ module.exports = {
   identificarTribunalPorCNJ,
   normalizarProcesso,
   detectarBaixa,
+  validarDocumento,
+  normalizarProcessoVigilant,
+  normalizarConsultaVigilant,
 };

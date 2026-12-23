@@ -8,6 +8,8 @@ const {
   identificarTribunalPorCNJ,
   normalizarProcesso,
   detectarBaixa,
+  validarDocumento,
+  normalizarConsultaVigilant,
 } = require('./server');
 
 function requestJson(baseUrl, method, path, body) {
@@ -117,6 +119,20 @@ async function run() {
     assert.strictEqual(lgpd1.status, 200);
     assert.strictEqual(lgpd1.data.lgpdRestrito, true);
     assert.strictEqual(lgpd1.data.sucesso, false);
+
+    // CPF/CNPJ: validação e integração Vigilant sem chave (não chama rede)
+    assert.strictEqual(validarDocumento('52998224725'), true);
+    assert.strictEqual(validarDocumento('52998224726'), false);
+    assert.strictEqual(validarDocumento('11222333000181'), true);
+    const normCpf = normalizarConsultaVigilant({ data: { status: 'done', courts: [{ court: 'TJBA', status: 'done', processes: [{ numero_processo_unico: '0000001-11.2099.8.05.0001', classe: 'Procedimento Comum', situacao: 'Em andamento', distribuido_em: '15/01/2024', movimentos: [{ data_movimento: '01/03/2024', descricao: 'Juntada' }] }] }] } });
+    assert.strictEqual(normCpf.total_encontrado, 1);
+    assert.strictEqual(normCpf.processos[0].ultimaMovimentacao.nome, 'Juntada');
+    delete process.env.VIGILANT_API_KEY;
+    const cpfSemChave = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '529.982.247-25' });
+    assert.strictEqual(cpfSemChave.status, 200);
+    assert.strictEqual(cpfSemChave.data.ativacaoPendente, true);
+    const cpfInvalido = await requestJson(baseUrl, 'POST', '/api/cpf', { documento: '111.111.111-11' });
+    assert.strictEqual(cpfInvalido.status, 400);
 
     const lgpd2 = await requestJson(baseUrl, 'POST', '/consultar', { tipo: 'nome', termo: 'Maria Silva' });
     assert.strictEqual(lgpd2.status, 200);
