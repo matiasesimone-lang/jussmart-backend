@@ -264,7 +264,23 @@
         return [...baseInicial];
       }
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [...baseInicial];
+      if (!Array.isArray(parsed)) return [...baseInicial];
+      // Limpeza: versões antigas semeavam 4 exemplos fictícios (2099).
+      // Mantém só o primeiro e preserva todos os processos reais salvos.
+      let exemploMantido = false;
+      const limpa = parsed.filter((p) => {
+        const numero = String((p && p.numero) || '');
+        const assunto = String((p && p.assunto) || '');
+        const ehExemplo = /\.2099\./.test(numero) || /processo de exemplo/i.test(assunto);
+        if (!ehExemplo) return true;
+        if (exemploMantido) return false;
+        exemploMantido = true;
+        return true;
+      });
+      if (limpa.length !== parsed.length) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(limpa)); } catch (_) {}
+      }
+      return limpa;
     } catch (_) {
       return [...baseInicial];
     }
