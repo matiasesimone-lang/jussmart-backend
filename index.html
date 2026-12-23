@@ -111,7 +111,6 @@
   <div id="secBusca" style="display: none;">
     <div class="tabs" id="tabsTipoBusca">
       <button class="tab-btn active" data-tipo="numero" id="btnTipoNum" type="button">Nº Processo</button>
-      <button class="tab-btn" data-tipo="cpf" id="btnTipoCpf" type="button">CPF / CNPJ</button>
       <button class="tab-btn" data-tipo="nome" id="btnTipoNome" type="button">Nome</button>
     </div>
 
@@ -464,11 +463,6 @@
       hint.textContent = 'O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).';
       input.inputMode = 'numeric';
       input.placeholder = 'Ex: 0000001-11.2099.8.05.0001';
-    } else if (tipo === 'cpf') {
-      label.textContent = 'Digite o CPF ou CNPJ';
-      hint.textContent = 'Não existe busca automática gratuita por CPF/CNPJ (a base pública do CNJ não indexa partes, por LGPD). Aqui você copia o documento e consulta grátis nos portais oficiais do TJBA, do TRF1 e no Jus.br com gov.br.';
-      input.inputMode = 'numeric';
-      input.placeholder = 'Ex: 000.000.000-00';
     } else {
       label.textContent = 'Digite o Nome Completo da parte';
       hint.textContent = 'Busca nacional gratuita no Diário de Justiça Eletrônico Nacional (DJEN), de todos os tribunais, começando pelas publicações mais recentes e voltando até 3 anos. Só aparecem processos com publicação nesse período e pode haver homônimos — confira tribunal e órgão.';
@@ -479,7 +473,6 @@
     document.getElementById('areaResultadosBusca').innerHTML = '';
     document.getElementById('btnExecutarBusca').textContent =
       tipo === 'nome' ? 'Pesquisar por nome no DJEN (grátis)' :
-      tipo === 'cpf' ? 'Ver consultas oficiais grátis' :
       'Pesquisar no DataJud/CNJ';
   }
 
@@ -508,7 +501,7 @@
       : '';
     const nota =
       mensagem ||
-      'A API pública do CNJ restringe consultas diretas por CPF devido à LGPD (Portaria nº 160/2020). Copie o termo e cole numa das consultas oficiais abaixo:';
+      'Copie o termo e cole numa das consultas oficiais abaixo:';
 
     area.innerHTML = `
       <div class="card">
@@ -726,33 +719,6 @@
     }
   }
 
-  function htmlConsultasOficiais(valor) {
-    return `
-      <div class="card">
-        <div class="card-top"><span class="badge-tj">Consultas oficiais</span><span class="badge-aviso">GRÁTIS</span></div>
-        <div class="card-detail">Copie o documento e cole na consulta oficial, ou entre no Jus.br com gov.br para ver seus próprios processos.</div>
-        <div class="card-actions">
-          <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(valor)}">📋 Copiar documento</button>
-          <a href="https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 TJBA</a>
-          <a href="https://pje1g.trf1.jus.br/consultapublica/ConsultaPublica/listView.seam" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 TRF1</a>
-          <a href="https://www.jus.br" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Jus.br (gov.br)</a>
-        </div>
-      </div>`;
-  }
-
-  function executarBuscaCpf(valor) {
-    const area = document.getElementById('areaResultadosBusca');
-    const digitos = valor.replace(/\D/g, '');
-    if (![11, 14].includes(digitos.length)) {
-      mostrarToast('Digite um CPF (11 dígitos) ou CNPJ (14 dígitos).');
-      return;
-    }
-    ultimosResultadosBusca = [];
-    area.innerHTML =
-      '<div class="card"><div class="card-mov">📌 Não existe busca automática gratuita por CPF/CNPJ: a base pública do CNJ não indexa partes (LGPD). Use as consultas oficiais gratuitas abaixo — copie o documento e cole no portal do tribunal, ou veja seus próprios processos no Jus.br com gov.br. Achou o número do processo? Pesquise na aba Nº Processo para ver a última movimentação.</div></div>' +
-      htmlConsultasOficiais(valor);
-  }
-
   async function executarBuscaExterna() {
     const valor = document.getElementById('inputBuscaExterna').value.trim();
     const area = document.getElementById('areaResultadosBusca');
@@ -764,10 +730,6 @@
       return;
     }
 
-    if (tipoBuscaExterna === 'cpf') {
-      executarBuscaCpf(valor);
-      return;
-    }
     if (tipoBuscaExterna === 'nome') {
       await executarBuscaNome(valor);
       return;
