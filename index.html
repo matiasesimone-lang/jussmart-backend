@@ -31,7 +31,7 @@
     .actions-bar { display: flex; gap: 8px; margin-bottom: 12px; }
     .btn-add-main { flex: 2; padding: 12px; background: #10b981; border: none; border-radius: 12px; color: #fff; font-weight: bold; font-size: 0.86rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
     .btn-add-main:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-reset-main { flex: 1; padding: 12px; background: #334155; border: 1px solid #475569; border-radius: 12px; color: #cbd5e1; font-size: 0.76rem; font-weight: bold; cursor: pointer; min-height: 44px; }
+    .btn-add-manual { background: none; border: 1px solid #475569; border-radius: 10px; color: #94a3b8; font-size: 0.8rem; font-weight: 600; cursor: pointer; min-height: 40px; padding: 8px 14px; }
 
     .card { background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 16px; margin-bottom: 14px; }
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -53,6 +53,8 @@
     .btn-status { background: rgba(245, 158, 11, 0.16); border: 1px solid #f59e0b; color: #fbbf24; }
     .btn-save-central { background: rgba(16, 185, 129, 0.18); border: 1px solid #10b981; color: #34d399; }
     .btn-access { background: rgba(30, 80, 255, 0.25); border: 1px solid #3b82f6; color: #67e8f9; }
+    .btn-update { background: rgba(6, 182, 212, 0.16); border: 1px solid #06b6d4; color: #67e8f9; }
+    .btn-action:disabled { opacity: 0.6; cursor: wait; }
     .btn-delete { background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #f87171; min-width: 42px; width: 42px; flex: none; }
 
     .modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(4px); justify-content: center; align-items: center; padding: 16px; z-index: 999; }
@@ -84,17 +86,15 @@
   </div>
 
   <div class="mode-switcher">
-    <button class="mode-btn active" id="btnModoCentral" type="button">📋 Minha Central</button>
-    <button class="mode-btn" id="btnModoBusca" type="button">🔍 Busca Externa</button>
+    <button class="mode-btn active" id="btnModoCentral" type="button">📋 Meus Processos</button>
+    <button class="mode-btn" id="btnModoBusca" type="button">🔍 Pesquisar</button>
   </div>
 
-  <!-- SECÇÃO 1: MINHA CENTRAL -->
+  <!-- SECÇÃO 1: MEUS PROCESSOS -->
   <div id="secCentral">
-    <div class="actions-bar">
-      <button class="btn-add-main" id="btnAbrirModal" type="button">➕ Cadastrar Processo</button>
-      <button class="btn-reset-main" id="btnReporPadrao" type="button">↺ Repor Dados</button>
+    <div class="actions-bar" style="justify-content:flex-end;">
+      <button class="btn-add-manual" id="btnAbrirModal" type="button">+ Adicionar manualmente</button>
     </div>
-    <button id="btnLimparExemplos" type="button" style="background:none;border:none;color:#94a3b8;font-size:0.8rem;text-decoration:underline;padding:2px 0 8px;cursor:pointer;">Limpar exemplos</button>
 
     <div class="search-box">
       <input type="search" id="filterInput" placeholder="🔍 Filtrar lista por nº, assunto ou vara...">
@@ -109,7 +109,7 @@
     <div id="listaProcessosLocais"></div>
   </div>
 
-  <!-- SECÇÃO 2: BUSCA EXTERNA -->
+  <!-- SECÇÃO 2: PESQUISAR -->
   <div id="secBusca" style="display: none;">
     <div class="tabs" id="tabsTipoBusca">
       <button class="tab-btn active" data-tipo="numero" id="btnTipoNum" type="button">Nº Processo</button>
@@ -118,7 +118,7 @@
 
     <div class="form-group">
       <label id="labelTipoBusca" for="inputBuscaExterna">Digite o Número Unificado do Processo (20 dígitos)</label>
-      <input type="text" id="inputBuscaExterna" inputmode="numeric" placeholder="Ex: 0000001-11.2099.8.05.0001">
+      <input type="text" id="inputBuscaExterna" inputmode="numeric" placeholder="Ex: 0000000-00.0000.0.00.0000">
     </div>
     <p class="helper-hint" id="hintTipoBusca">O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).</p>
 
@@ -136,7 +136,7 @@
 
     <div class="form-group">
       <label for="formNum">Número do Processo (20 dígitos CNJ)</label>
-      <input type="text" id="formNum" inputmode="numeric" placeholder="Ex: 0000001-11.2099.8.05.0001">
+      <input type="text" id="formNum" inputmode="numeric" placeholder="Ex: 0000000-00.0000.0.00.0000">
     </div>
 
     <div class="form-group">
@@ -186,18 +186,6 @@
   let ultimosResultadosBusca = [];
   let toastTimer = null;
 
-  const baseInicial = [
-    {
-      id: 1,
-      numero: '0000001-11.2099.8.05.0001',
-      tribunal: 'TJBA',
-      situacao: 'ATIVO',
-      assunto: 'Processo de exemplo (fictício)',
-      orgaoJulgador: 'Órgão de exemplo (fictício)',
-      ultimaMovimentacao: 'Movimentação de exemplo (fictícia).',
-      link: 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam',
-    },
-  ];
 
   function escapeHtml(valor) {
     return String(valor ?? '')
@@ -272,30 +260,22 @@
   function obterProcessosLocais() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(baseInicial));
-        return [...baseInicial];
-      }
+      if (!raw) return [];
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [...baseInicial];
-      // Limpeza: versões antigas semeavam 4 exemplos fictícios (2099).
-      // Mantém só o primeiro e preserva todos os processos reais salvos.
-      let exemploMantido = false;
+      if (!Array.isArray(parsed)) return [];
+      // Limpeza automática: versões antigas semeavam exemplos fictícios
+      // (2099). Remove todos e preserva os processos reais salvos.
       const limpa = parsed.filter((p) => {
         const numero = String((p && p.numero) || '');
         const assunto = String((p && p.assunto) || '');
-        const ehExemplo = /\.2099\./.test(numero) || /processo de exemplo/i.test(assunto);
-        if (!ehExemplo) return true;
-        if (exemploMantido) return false;
-        exemploMantido = true;
-        return true;
+        return !(/\.2099\./.test(numero) || /processo de exemplo/i.test(assunto));
       });
       if (limpa.length !== parsed.length) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(limpa)); } catch (_) {}
       }
       return limpa;
     } catch (_) {
-      return [...baseInicial];
+      return [];
     }
   }
 
@@ -340,7 +320,9 @@
     }).sort((a, b) => compararTribunalRegional(a.tribunal, b.tribunal));
 
     if (filtrados.length === 0) {
-      container.innerHTML = '<p class="empty-msg">Nenhum processo nesta vista.</p>';
+      container.innerHTML = lista.length === 0
+        ? '<p class="empty-msg">Nenhum processo salvo.<br>Pesquise por nome ou número na aba Pesquisar e toque em Salvar.</p>'
+        : '<p class="empty-msg">Nenhum processo nesta vista.</p>';
       return;
     }
 
@@ -363,6 +345,7 @@
             <div class="card-detail">${escapeHtml(p.orgaoJulgador || 'Órgão não informado')}</div>
             <div class="card-mov">📌 <b>Andamento:</b> ${escapeHtml(p.ultimaMovimentacao || 'Sem anotação')}</div>
             <div class="card-actions">
+              <button class="btn-action btn-update" type="button" data-action="update" data-id="${escapeHtml(p.id)}">🔄 Atualizar</button>
               <button class="btn-action btn-copy" type="button" data-action="copy" data-value="${escapeHtml(p.numero)}">📋 Copiar</button>
               <button class="btn-action btn-status" type="button" data-action="toggle" data-id="${escapeHtml(p.id)}">↺ ${toggleTexto}</button>
               <a href="${escapeHtml(linkSeguro)}" target="_blank" rel="noopener noreferrer" class="btn-action btn-access">🔗 Abrir</a>
@@ -414,7 +397,7 @@
       situacao,
       assunto: assunto || 'Processo Cadastrado',
       orgaoJulgador: orgao || `Tribunal ${tribunal}`,
-      ultimaMovimentacao: mov || 'Cadastrado manualmente na Central.',
+      ultimaMovimentacao: mov || 'Adicionado manualmente.',
       link:
         tribunal === 'TJBA'
           ? 'https://pje.tjba.jus.br/pje/ConsultaPublica/listView.seam'
@@ -425,11 +408,11 @@
     guardarProcessosLocais(lista);
     limparFormularioModal();
     fecharModal();
-    mostrarToast('Processo salvo na Central!');
+    mostrarToast('Processo salvo em Meus Processos!');
   }
 
   function removerProcesso(id) {
-    if (!confirm('Remover este processo da sua Central local?')) return;
+    if (!confirm('Remover este processo de Meus Processos?')) return;
     const lista = obterProcessosLocais().filter((p) => String(p.id) !== String(id));
     guardarProcessosLocais(lista);
     mostrarToast('Processo removido.');
@@ -443,28 +426,40 @@
     guardarProcessosLocais(lista);
   }
 
-  function ehProcessoExemplo(p) {
-    const numero = String((p && p.numero) || '');
-    const assunto = String((p && p.assunto) || '');
-    return /\.2099\./.test(numero) || /processo de exemplo/i.test(assunto);
-  }
-
-  function limparExemplos() {
+  async function atualizarProcesso(id, btn) {
     const lista = obterProcessosLocais();
-    const reais = lista.filter((p) => !ehProcessoExemplo(p));
-    if (reais.length === lista.length) {
-      mostrarToast('Nenhum exemplo para limpar.');
+    const alvo = lista.find((p) => String(p.id) === String(id));
+    if (!alvo) return;
+    if (String(alvo.numero || '').replace(/\D/g, '').length !== 20) {
+      mostrarToast('Número sem 20 dígitos: não dá para atualizar no DataJud.');
       return;
     }
-    if (!confirm('Remover os processos de exemplo? Os processos cadastrados serão mantidos.')) return;
-    guardarProcessosLocais(reais);
-    mostrarToast('Exemplos removidos. Só ficaram os cadastrados.');
-  }
-
-  function reporProcessosPadrao() {
-    if (!confirm('Restaurar a lista inicial? Processos adicionados manualmente serão substituídos.')) return;
-    guardarProcessosLocais([...baseInicial]);
-    mostrarToast('Dados iniciais restaurados.');
+    const textoOriginal = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Consultando…'; }
+    try {
+      const { dados } = await buscarNumeroDataJud(alvo.numero);
+      const proc = dados && dados.sucesso && dados.processos && dados.processos[0];
+      if (!proc) {
+        mostrarToast('DataJud não retornou esse processo agora. Tente de novo mais tarde.');
+        return;
+      }
+      const atualizada = obterProcessosLocais().map((p) => {
+        if (String(p.id) !== String(id)) return p;
+        return {
+          ...p,
+          tribunal: proc.tribunal || p.tribunal,
+          orgaoJulgador: proc.orgaoJulgador || p.orgaoJulgador,
+          ultimaMovimentacao: `${proc.ultimaMovimentacao?.data || 'N/A'} — ${proc.ultimaMovimentacao?.nome || 'Sem registro'}`,
+          link: safeHttpUrl(proc.linkConsulta, p.link),
+        };
+      });
+      guardarProcessosLocais(atualizada);
+      mostrarToast('Andamento atualizado!');
+    } catch (_) {
+      mostrarToast('Não foi possível atualizar agora. Tente de novo mais tarde.');
+    } finally {
+      if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = textoOriginal; }
+    }
   }
 
   function alterarTipoBusca(tipo) {
@@ -480,7 +475,7 @@
       label.textContent = 'Digite o Número Unificado do Processo (20 dígitos)';
       hint.textContent = 'O tribunal é identificado automaticamente pelo número CNJ (91 tribunais mapeados no DataJud/CNJ).';
       input.inputMode = 'numeric';
-      input.placeholder = 'Ex: 0000001-11.2099.8.05.0001';
+      input.placeholder = 'Ex: 0000000-00.0000.0.00.0000';
     } else {
       label.textContent = 'Digite o Nome Completo da parte';
       hint.textContent = 'Busca nacional gratuita no Diário de Justiça Eletrônico Nacional (DJEN), de todos os tribunais, começando pelas publicações mais recentes e voltando até 3 anos. Só aparecem processos com publicação nesse período e pode haver homônimos — confira tribunal e órgão.';
@@ -843,7 +838,7 @@
       (item) => String(item.numero).replace(/\D/g, '') === String(numero).replace(/\D/g, '')
     );
     if (jaExiste) {
-      mostrarToast('Esse processo já está na sua Central.');
+      mostrarToast('Esse processo já está em Meus Processos.');
       return;
     }
 
@@ -859,7 +854,7 @@
     });
 
     guardarProcessosLocais(lista);
-    mostrarToast('Salvo na Minha Central!');
+    mostrarToast('Salvo em Meus Processos!');
   }
 
   async function copiarTexto(texto) {
@@ -891,6 +886,7 @@
     if (action === 'delete') removerProcesso(btn.dataset.id);
     if (action === 'toggle') alternarStatusProcesso(btn.dataset.id);
     if (action === 'save-result') salvarResultadoNaCentral(btn.dataset.index);
+    if (action === 'update') atualizarProcesso(btn.dataset.id, btn);
   }
 
   // Registro de eventos
@@ -899,8 +895,6 @@
   document.getElementById('btnAbrirModal').addEventListener('click', abrirModal);
   document.getElementById('btnCancelarModal').addEventListener('click', fecharModal);
   document.getElementById('btnSalvarModal').addEventListener('click', salvarNovoProcesso);
-  document.getElementById('btnReporPadrao').addEventListener('click', reporProcessosPadrao);
-  document.getElementById('btnLimparExemplos').addEventListener('click', limparExemplos);
   document.getElementById('btnExecutarBusca').addEventListener('click', executarBuscaExterna);
   document.getElementById('filterInput').addEventListener('input', renderizarCentralLocal);
   document.getElementById('listaProcessosLocais').addEventListener('click', tratarCliqueAcao);
