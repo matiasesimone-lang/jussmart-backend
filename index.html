@@ -247,6 +247,18 @@
     return match ? match[1].toUpperCase() : 'CNJ';
   }
 
+
+  // Prioridade regional (Juazeiro/BA x Petrolina/PE): região primeiro,
+  // depois os demais, sem esconder nenhum tribunal.
+  const PRIORIDADE_REGIONAL = ['TJBA','TJPE','TRF1','TRT5','TRT6','TRE-BA','TRE-PE','TJSE','TJAL','TJPI','TJCE','TJPB','TJRN','TJMA','TRF5'];
+  function prioridadeTribunal(sigla) {
+    const i = PRIORIDADE_REGIONAL.indexOf(String(sigla || '').toUpperCase());
+    return i === -1 ? PRIORIDADE_REGIONAL.length : i;
+  }
+  function compararTribunalRegional(a, b) {
+    return prioridadeTribunal(a) - prioridadeTribunal(b) || String(a || '').localeCompare(String(b || ''));
+  }
+
   function mostrarToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -325,7 +337,7 @@
       const okAba = filtroAbaLocalAtual === 'TODOS' || p.situacao === filtroAbaLocalAtual;
       const texto = `${p.numero} ${p.assunto} ${p.orgaoJulgador} ${p.tribunal}`.toLowerCase();
       return okAba && (!termo || texto.includes(termo));
-    });
+    }).sort((a, b) => compararTribunalRegional(a.tribunal, b.tribunal));
 
     if (filtrados.length === 0) {
       container.innerHTML = '<p class="empty-msg">Nenhum processo nesta vista.</p>';
@@ -641,9 +653,11 @@
           if (!porNumero.has(digitos)) porNumero.set(digitos, { item: it, publicacoes: 0 });
           porNumero.get(digitos).publicacoes++;
         });
-      const grupos = [...porNumero.values()];
+      const grupos = [...porNumero.values()].sort((a, b) =>
+        compararTribunalRegional(a.item.siglaTribunal || detectarSiglaTribunal(a.item.numero_processo, ''), b.item.siglaTribunal || detectarSiglaTribunal(b.item.numero_processo, '')) ||
+        String(b.item.data_disponibilizacao || '').localeCompare(String(a.item.data_disponibilizacao || '')));
       const processos = grupos.slice(0, 30);
-      const tribunais = [...new Set(grupos.map((g) => g.item.siglaTribunal || detectarSiglaTribunal(g.item.numero_processo, '')).filter(Boolean))].sort();
+      const tribunais = [...new Set(grupos.map((g) => g.item.siglaTribunal || detectarSiglaTribunal(g.item.numero_processo, '')).filter(Boolean))].sort(compararTribunalRegional);
 
       loading.style.display = 'none';
       btn.disabled = false;
@@ -663,7 +677,7 @@
         situacao: 'ATIVO',
       }));
 
-      const resumo = `<div class="card-mov" style="margin-bottom:12px;">🔎 <b>${grupos.length} processo(s)</b> em <b>${tribunais.length} tribunal(is)</b> (${escapeHtml(tribunais.join(', '))}), a partir de ${itens.length} publicações dos ${escapeHtml(periodoCoberto)}, do mais recente para o mais antigo.${grupos.length > processos.length ? ` Mostrando os ${processos.length} mais recentes.` : ''}<br>⚠️ Processo sem publicação nesse período não aparece, e nome comum traz <b>homônimos</b> — confira tribunal, órgão e classe antes de salvar.</div>`;
+      const resumo = `<div class="card-mov" style="margin-bottom:12px;">🔎 <b>${grupos.length} processo(s)</b> em <b>${tribunais.length} tribunal(is)</b> (${escapeHtml(tribunais.join(', '))}), a partir de ${itens.length} publicações dos ${escapeHtml(periodoCoberto)}, com os tribunais da região (TJBA, TJPE, TRF1, TRT5 e TRT6) primeiro e, dentro de cada tribunal, do mais recente para o mais antigo.${grupos.length > processos.length ? ` Mostrando os ${processos.length} primeiros nessa ordem.` : ''}<br>⚠️ Processo sem publicação nesse período não aparece, e nome comum traz <b>homônimos</b> — confira tribunal, órgão e classe antes de salvar.</div>`;
       area.innerHTML = `<h2 style="font-size:0.8rem;color:#94a3b8;margin-bottom:10px;">PROCESSOS ACHADOS PELO NOME (${processos.length})</h2>` + resumo + processos.map(({ item: it, publicacoes }, idx) => {
         const numero = formatarCNJ(it.numero_processo);
         const trecho = textoSemHtml(it.texto).slice(0, 280);

@@ -52,6 +52,13 @@ const TRIBUNAIS_TRABALHO = Array.from({ length: 24 }, (_, i) => `trt${i + 1}`);
 const TRIBUNAIS_ELEITORAIS = Object.values(ESTADOS_TR).map((uf) => `tre-${uf}`);
 const TRIBUNAIS_MILITARES = ['tjmmg', 'tjmrs', 'tjmsp'];
 
+// Prioridade regional (Juazeiro/BA x Petrolina/PE) nas listas de tribunais.
+const PRIORIDADE_REGIONAL = ['tjba','tjpe','trf1','trt5','trt6','tre-ba','tre-pe','tjse','tjal','tjpi','tjce','tjpb','tjrn','tjma','trf5'];
+function ordenarRegional(lista) {
+  const pos = (a) => { const i = PRIORIDADE_REGIONAL.indexOf(a); return i === -1 ? PRIORIDADE_REGIONAL.length : i; };
+  return [...lista].sort((a, b) => pos(a) - pos(b) || a.localeCompare(b));
+}
+
 const TRIBUNAIS = [
   ...TRIBUNAIS_SUPERIORES,
   ...TRIBUNAIS_FEDERAIS,
@@ -470,12 +477,12 @@ app.get('/health', (req, res) => {
 app.get('/tribunais', (req, res) => {
   res.json({
     total: TRIBUNAIS.length,
-    superiores: TRIBUNAIS_SUPERIORES,
-    federais: TRIBUNAIS_FEDERAIS,
-    estaduais: TRIBUNAIS_ESTADUAIS,
-    trabalho: TRIBUNAIS_TRABALHO,
-    eleitorais: TRIBUNAIS_ELEITORAIS,
-    militares: TRIBUNAIS_MILITARES,
+    superiores: ordenarRegional(TRIBUNAIS_SUPERIORES),
+    federais: ordenarRegional(TRIBUNAIS_FEDERAIS),
+    estaduais: ordenarRegional(TRIBUNAIS_ESTADUAIS),
+    trabalho: ordenarRegional(TRIBUNAIS_TRABALHO),
+    eleitorais: ordenarRegional(TRIBUNAIS_ELEITORAIS),
+    militares: ordenarRegional(TRIBUNAIS_MILITARES),
   });
 });
 
